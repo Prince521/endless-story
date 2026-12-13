@@ -114,6 +114,9 @@
   .chipx{display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%;
     font-size:12px; line-height:1; cursor:pointer; color:#9aa4b2; background:#2a3038}
   .chipx:hover{color:#fff; background:#c8553d}
+  .chiprx{display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%;
+    font-size:11px; line-height:1; cursor:pointer; color:#9aa4b2; background:#2a3038}
+  .chiprx:hover{color:#fff; background:#6fb1a0}
   .chip.custom.on{border-color:var(--accent); color:var(--accent); background:#2a2318}
   .addchip{border-style:dashed; color:var(--dim)}
   .addchip:hover{color:var(--accent); border-color:var(--accent)}
@@ -1232,30 +1235,46 @@ async function ask(messages, opts = {}) {
     const c = S.settings.cloud;
     if (!c.base || !c.key || !c.model) throw new Error("云端配置不完整（Base URL / API Key / 模型名）");
     const base = c.base.replace(/\/+$/, "");
-    const reqBody = JSON.stringify({
-      model: c.model,
-      messages,
-      temperature,
-      max_tokens: predict,
-      response_format: { type: "json_object" }
-    });
-    // 有本地服务器走 /proxy，托管（GitHub Pages 等）或本地文件则直连云端
-    let res;
+    const auth = { "Content-Type": "application/json", "Authorization": "Bearer " + c.key };
+
+    const call = async (useJson) => {
+      const body = {
+        model: c.model,
+        messages,
+        temperature,
+        max_tokens: Math.max(predict, 1200)
+      };
+      if (useJson) body.response_format = { type: "json_object" };
+      const res = await cloudFetch(base, "/chat/completions", JSON.stringify(body), auth);
+      const raw = await res.text();
+      let data;
+      try { data = JSON.parse(raw); } catch { throw new Error("云端返回非 JSON：" + raw.slice(0, 160)); }
+      if (!res.ok) throw new Error(data?.error?.message || data?.error || ("HTTP " + res.status));
+      const msg = data?.choices?.[0]?.message || {};
+      // 有的模型（如思考型）正文为空，内容在 reasoning_content / reasoning
+      const content = String(msg.content || "").trim()
+        || String(msg.reasoning_content || "").trim()
+        || String(msg.reasoning || "").trim();
+      return { content, tokens: data?.usage?.completion_tokens || 0 };
+    };
+
+    let out;
     try {
-      res = await cloudFetch(base, "/chat/completions", reqBody, {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + c.key
-      });
+      out = await call(true);
     } catch (e) {
-      throw new Error("连不上云端 API：" + ((e && e.message) || e));
+      // json 模式不被支持 / 直接报错 → 关掉 json 模式重试
+      try { out = await call(false); }
+      catch (e2) { throw new Error("连不上云端 API：" + ((e2 && e2.message) || e2)); }
     }
-    const raw = await res.text();
-    let data;
-    try { data = JSON.parse(raw); } catch { throw new Error("云端返回非 JSON：" + raw.slice(0, 160)); }
-    if (!res.ok) throw new Error(data?.error?.message || data?.error || ("HTTP " + res.status));
-    text = data?.choices?.[0]?.message?.content || "";
-    tokens = data?.usage?.completion_tokens || 0;
-    if (!text.trim()) throw new Error("云端返回空内容");
+    if (!out.content) {
+      // 仍然为空 → 再试一次不带 response_format
+      try { out = await call(false); } catch (e) { }
+    }
+    text = out.content || "";
+    tokens = out.tokens || 0;
+    if (!text.trim()) {
+      throw new Error("云端返回空内容（可能是思考型模型把 token 用完了；可换 deepseek-chat 或调大输出）");
+    }
   } else {
     // ---------- 本地：Ollama ----------
     if (!backendAvailable()) {
@@ -2004,7 +2023,7 @@ hero（40-60字）：身份 + 一段过去 + 一个目标
 tone（1-4字）：整体氛围
 twist（15-30字）：一句话转折，要出人意料
 不要用"末世""赛博朋克""仙侠"这类烂大街标签。`;
-    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr + "\n只输出 JSON，不要输出思考过程。" }], { predict: 1600 });
     const got = [];
     if (r.world) { S.world = String(r.world).trim(); got.push("世界"); }
     if (r.hero) { S.hero = String(r.hero).trim(); got.push("主角"); }
@@ -2309,7 +2328,7 @@ era 时代背景、place 地点、rule 世界规则、society 社会结构、
 role 主角身份、past 主角过去、goal 主角目标、secret 主角秘密、tone 氛围词、twist 反转点。
 每条 8-20 字，具体、有画面感，避免烂大街的设定。`;
   try {
-    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr + "\n只输出 JSON，不要输出思考过程。" }], { predict: 1600 });
     const arr = (v) => Array.isArray(v) ? v.map(s => String(s).trim()).filter(Boolean).slice(0, 8) : [];
     const pack = {
       era: arr(r.era), place: arr(r.place), rule: arr(r.rule), society: arr(r.society),
@@ -2711,7 +2730,7 @@ era 时代背景、place 地点、rule 世界规则、society 社会结构、
 role 主角身份、past 主角过去、goal 主角目标、secret 主角秘密、tone 氛围词、twist 反转点。
 每条 8-20 字，具体、有画面感，避免烂大街的设定。`;
   try {
-    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr + "\n只输出 JSON，不要输出思考过程。" }], { predict: 1600 });
     const pack = {
       era: toStrList(r.era), place: toStrList(r.place), rule: toStrList(r.rule), society: toStrList(r.society),
       role: toStrList(r.role), past: toStrList(r.past), goal: toStrList(r.goal), secret: toStrList(r.secret),
@@ -2742,7 +2761,7 @@ async function addCustomTagPrompt() {
       // AI 不可用 / 返回不合格 → 用标签名兜底，保证功能可用
       S.customPacks[name] = fallbackPack(name);
       const why = S.lastPackError ? "（" + S.lastPackError + "）" : "";
-      toast("AI 素材生成失败" + why + "，已用「" + name + "」通用素材兜底，功能照常可用", 7000);
+      toast("已添加「" + name + "」，暂时用通用素材" + why + "；点标签旁的 ↻ 可重试 AI 生成", 8000);
     }
     saveCustomPacks();
     registerCustomPacks();
@@ -2861,7 +2880,7 @@ function renderTagChips() {
       const isCustom = !builtin.has(t);
       const on = S.tags.includes(t) ? " on" : "";
       if (isCustom) {
-        return `<span class="chip custom${on}" data-t="${esc(t)}">${esc(t)}<span class="chipx" data-del="${esc(t)}" title="删除这个自定义标签">×</span></span>`;
+        return `<span class="chip custom${on}" data-t="${esc(t)}">${esc(t)}<span class="chiprx" data-regen="${esc(t)}" title="重新让 AI 生成素材">↻</span><span class="chipx" data-del="${esc(t)}" title="删除这个自定义标签">×</span></span>`;
       }
       return `<span class="chip${on}" data-t="${esc(t)}">${esc(t)}</span>`;
     }).join("")}
@@ -2879,6 +2898,14 @@ function renderTagChips() {
       if (i >= 0) S.tags.splice(i, 1);
       else { S.tags.push(t); if (!(t in S.weights)) S.weights[t] = 50; }
       saveTagState(); renderTagChips(); reroll();
+    };
+  });
+  // 点 ↻ → 重新生成素材
+  box.querySelectorAll(".chiprx").forEach(el => {
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      regenerateCustomTag(el.dataset.regen);
     };
   });
   // 点 × → 删除该自定义标签
@@ -2902,6 +2929,26 @@ function renderTagChips() {
       ? "已选：" + S.tags.join(" × ") + "（点名字＝选中/取消；点自定义标签上的 × ＝彻底删除）"
       : "不选 = 全素材池随机；可多选题材，并给每题材料设置权重";
   }
+}
+
+/* 重新生成某个自定义标签的素材（AI 失败后可就地重试） */
+async function regenerateCustomTag(name) {
+  if (!name) return;
+  toast("正在让 AI 重新生成「" + name + "」的素材…", 6000);
+  const pack = await aiMakePack(name);
+  if (pack) {
+    S.customPacks[name] = pack;
+    saveCustomPacks();
+    registerCustomPacks();
+    toast("「" + name + "」素材已更新");
+  } else {
+    // 保留原有素材（可能是兜底包），不要清空
+    if (!S.customPacks[name]) { S.customPacks[name] = fallbackPack(name); saveCustomPacks(); registerCustomPacks(); }
+    const why = S.lastPackError ? "（" + S.lastPackError + "）" : "";
+    toast("AI 生成失败" + why + "，继续使用现有素材", 7000);
+  }
+  renderTagChips();
+  reroll();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
