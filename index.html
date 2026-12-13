@@ -110,6 +110,11 @@
   .chip.on{border-color:var(--accent); color:var(--accent); background:#2a2318}
   .tagrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px}
   .taglabel{font-size:11px; color:var(--dim); min-width:30px; letter-spacing:1px}
+  .chip.custom{border-style:dashed; display:inline-flex; align-items:center; gap:4px; padding-right:4px}
+  .chipx{display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%;
+    font-size:12px; line-height:1; cursor:pointer; color:#9aa4b2; background:#2a3038}
+  .chipx:hover{color:#fff; background:#c8553d}
+  .chip.custom.on{border-color:var(--accent); color:var(--accent); background:#2a2318}
   .addchip{border-style:dashed; color:var(--dim)}
   .addchip:hover{color:var(--accent); border-color:var(--accent)}
   .wtag{display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#cfd7e4; background:#232936; border:1px solid var(--line); border-radius:6px; padding:3px 8px}
@@ -2563,10 +2568,347 @@ function openVoicePanel() {
   }
 }
 
+/* ===== 发牌式抽取：同一批不重复 ===== */
+const _deckCache = new WeakMap();
+function dnext(arr) {
+  if (!Array.isArray(arr) || !arr.length) return "";
+  let d = _deckCache.get(arr);
+  if (!d) {
+    d = { pool: arr.slice(), i: 0 };
+    for (let i = d.pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = d.pool[i]; d.pool[i] = d.pool[j]; d.pool[j] = t;
+    }
+    _deckCache.set(arr, d);
+  }
+  if (d.i >= d.pool.length) {
+    // 洗牌重来
+    for (let i = d.pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = d.pool[i]; d.pool[i] = d.pool[j]; d.pool[j] = t;
+    }
+    d.i = 0;
+  }
+  return d.pool[d.i++];
+}
+function shuffleCopy(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function worldParts() {
+  const [ta, tb] = weightedPair();
+  if (!ta) {
+    return {
+      era: dnext(WORLD_PARTS.era), place: dnext(WORLD_PARTS.place),
+      rule: dnext(WORLD_PARTS.rule), society: dnext(WORLD_PARTS.society)
+    };
+  }
+  const A = GENRE_PACKS[TAG_TO_PACK[ta]], B = GENRE_PACKS[TAG_TO_PACK[tb]] || A;
+  return { era: dnext(A.era), place: dnext(A.place), rule: dnext(B.rule), society: dnext(A.society) };
+}
+function composeWorld() {
+  const p = worldParts();
+  return `${p.era}，${p.place}。这里${p.rule}；${p.society}。`;
+}
+
+function heroParts() {
+  const [ta, tb] = weightedPair();
+  if (!ta) {
+    return {
+      role: dnext(HERO_PARTS.role), past: dnext(HERO_PARTS.past),
+      goal: dnext(HERO_PARTS.goal), secret: dnext(HERO_PARTS.secret)
+    };
+  }
+  const A = GENRE_PACKS[TAG_TO_PACK[ta]], B = GENRE_PACKS[TAG_TO_PACK[tb]] || A;
+  return { role: dnext(A.role), past: dnext(A.past), goal: dnext(B.goal), secret: dnext(B.secret) };
+}
+function composeHero() {
+  const p = heroParts();
+  return `${p.role}，${p.past}。眼下最想做的是：${p.goal}。但${p.secret}。`;
+}
+
+/* 每栏生成不重复的候选 */
+function generatePicks() {
+  const world = [], hero = [];
+  const usedPlace = new Set(), usedRole = new Set();
+
+  let guard = 0;
+  while (world.length < PICK_N.world && guard++ < 300) {
+    const p = worldParts();
+    if (usedPlace.has(p.place)) continue;         // 场地撞了就重抽
+    usedPlace.add(p.place);
+    uniqPush(world, `${p.era}，${p.place}。这里${p.rule}；${p.society}。`);
+  }
+  guard = 0;
+  while (hero.length < PICK_N.hero && guard++ < 300) {
+    const p = heroParts();
+    if (usedRole.has(p.role)) continue;           // 身份撞了就重抽
+    usedRole.add(p.role);
+    uniqPush(hero, `${p.role}，${p.past}。眼下最想做的是：${p.goal}。但${p.secret}。`);
+  }
+
+  // 池子太小导致凑不满时，放宽唯一性补足
+  let fill = 0;
+  while (world.length < PICK_N.world && fill++ < 60) uniqPush(world, composeWorld());
+  fill = 0;
+  while (hero.length < PICK_N.hero && fill++ < 60) uniqPush(hero, composeHero());
+
+  const tones = shuffleCopy(tonePool());
+  const tone = tones.slice(0, Math.min(PICK_N.tone, tones.length));
+
+  const twistAll = [];
+  const pks = tagPacks();
+  if (pks.length) { for (const pk of pks) twistAll.push(...(pk.twist || [])); }
+  else {
+    twistAll.push(...TWISTS);
+    for (let i = 0; i < 120; i++) twistAll.push(composeTwist());   // 组合式转折也参与
+  }
+  const twist = shuffleCopy(twistAll).slice(0, Math.min(PICK_N.twist, twistAll.length));
+
+  S.picks = { world, hero, tone, twist };
+}
+
+/* 兜底素材包：AI 不可用时，用标签名直接拼一套（保证自定义标签永远能用） */
+function fallbackPack(name) {
+  return {
+    era: [`${name}盛行的年代`, `被${name}重塑的旧时代`, `${name}之后的第十年`, `人人谈论${name}的那几年`],
+    place: [`${name}的腹地`, `${name}边缘的旧城`, `被${name}吞并的街区`, `${name}的总部`],
+    rule: [`${name}会记住每一个经过的人`, `说谎会被${name}察觉`, `离开${name}就会开始遗忘`, `${name}只认契约`],
+    society: [`由掌握${name}的人统治`, `${name}之下人人自保`, `围绕${name}形成的阶层`],
+    role: [`替${name}跑腿的人`, `研究${name}的学者`, `被${name}选中的独行者`, `与${name}对抗的旧人`],
+    past: [`家人因${name}而死`, `曾在${name}里做过事`, `是从${name}里逃出来的`, `对${name}一无所知`],
+    goal: [`弄清${name}的真相`, `摆脱${name}的控制`, `把${name}据为己有`, `让${name}彻底消失`],
+    secret: [`主角本身就是${name}的一部分`, `${name}因主角而生`, `主角忘了关于${name}的一切`],
+    tone: ["冷峻克制", "阴郁诡秘", "苍凉辽阔"],
+    twist: [`${name}会随着主角的记忆改变`, `${name}一直在等主角开口`, `主角越靠近${name}，世界越薄`]
+  };
+}
+
+/* 容错：模型可能返回字符串/对象数组/条目太少 */
+function toStrList(v, max) {
+  if (Array.isArray(v)) {
+    return v.map(x => {
+      if (typeof x === "string") return x.trim();
+      if (x && typeof x === "object") return String(x.text || x.name || x.value || x.label || "").trim();
+      return String(x || "").trim();
+    }).filter(Boolean).slice(0, max || 8);
+  }
+  if (typeof v === "string") {
+    return v.split(/[、，,;；\n]/).map(s => s.trim()).filter(Boolean).slice(0, max || 8);
+  }
+  return [];
+}
+
+async function aiMakePack(name) {
+  const sys = '你是小说素材生成器。只输出 JSON：{"era":[],"place":[],"rule":[],"society":[],"role":[],"past":[],"goal":[],"secret":[],"tone":[],"twist":[]}，每个数组 5 条中文短句，不要解释。';
+  const usr = `为「${name}」这个题材生成素材：
+era 时代背景、place 地点、rule 世界规则、society 社会结构、
+role 主角身份、past 主角过去、goal 主角目标、secret 主角秘密、tone 氛围词、twist 反转点。
+每条 8-20 字，具体、有画面感，避免烂大街的设定。`;
+  try {
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const pack = {
+      era: toStrList(r.era), place: toStrList(r.place), rule: toStrList(r.rule), society: toStrList(r.society),
+      role: toStrList(r.role), past: toStrList(r.past), goal: toStrList(r.goal), secret: toStrList(r.secret),
+      tone: toStrList(r.tone), twist: toStrList(r.twist)
+    };
+    const need = ["era", "place", "role", "goal"];
+    const ok = need.every(k => pack[k].length >= 2);
+    S.lastPackError = ok ? "" : "模型只返回了部分字段";
+    return ok ? pack : null;
+  } catch (e) {
+    S.lastPackError = String((e && e.message) || e);
+    return null;
+  }
+}
+
+async function addCustomTagPrompt() {
+  const name = (prompt("输入自定义题材标签（例：蒸汽朋克 / 赛博修仙 / 克苏鲁乡村）") || "").trim();
+  if (!name) return;
+  if (S.tags.includes(name)) { toast("已经选了这个标签"); return; }
+
+  if (!S.customPacks[name]) {
+    toast("正在让 AI 为「" + name + "」生成素材…", 6000);
+    const pack = await aiMakePack(name);
+    if (pack) {
+      S.customPacks[name] = pack;
+      toast("「" + name + "」素材已生成并保存");
+    } else {
+      // AI 不可用 / 返回不合格 → 用标签名兜底，保证功能可用
+      S.customPacks[name] = fallbackPack(name);
+      const why = S.lastPackError ? "（" + S.lastPackError + "）" : "";
+      toast("AI 素材生成失败" + why + "，已用「" + name + "」通用素材兜底，功能照常可用", 7000);
+    }
+    saveCustomPacks();
+    registerCustomPacks();
+  }
+  S.tags.push(name);
+  if (!(name in S.weights)) S.weights[name] = 50;
+  saveTagState();
+  renderTagChips();
+  reroll();
+}
+
+/* ===== 自定义标签的容错与可撤销 ===== */
+function builtinTagSet() {
+  const s = new Set();
+  for (const g of TAG_GROUPS) for (const t of g.tags) s.add(t);
+  return s;
+}
+
+/* 题材行 = 内置题材 + 已保存的自定义包 + 任何已选但缺失包的自由标签 */
+function genreTagList() {
+  const base = TAG_GROUPS[0].tags.slice();
+  const extra = [];
+  for (const n of Object.keys(S.customPacks || {})) if (!base.includes(n)) extra.push(n);
+  for (const t of (S.tags || [])) {
+    if (!builtinTagSet().has(t) && !extra.includes(t)) extra.push(t);
+  }
+  return base.concat(extra);
+}
+
+/* 修复历史遗留：选了但没有素材包的标签 → 自动补一个兜底包 */
+function healCustomTags() {
+  const builtin = builtinTagSet();
+  let changed = false;
+  for (const t of (S.tags || [])) {
+    if (builtin.has(t)) continue;
+    const key = TAG_TO_PACK[t];
+    if (key && GENRE_PACKS[key]) continue;
+    if (!S.customPacks[t]) {
+      S.customPacks[t] = fallbackPack(t);
+      changed = true;
+    }
+    registerCustomPacks();
+  }
+  if (changed) saveCustomPacks();
+}
+
+function maybeDropCustomPack(name) {
+  // 取消选择时不删素材包（下次还能直接用），这里只占位
+}
+
+function renderTagChips() {
+  const box = $("tagGroups");
+  if (!box) return;
+  const builtin = builtinTagSet();
+  const rows = [
+    { name: "题材", tags: genreTagList(), add: true },
+    { name: "元素", tags: TAG_GROUPS[1].tags },
+    { name: "风格", tags: TAG_GROUPS[2].tags }
+  ];
+  box.innerHTML = rows.map(g => `
+    <div class="tagrow"><span class="taglabel">${g.name}</span>${g.tags.map(t => {
+      const isCustom = !builtin.has(t);
+      const cls = "chip" + (S.tags.includes(t) ? " on" : "") + (isCustom ? " custom" : "");
+      return `<span class="${cls}" data-t="${esc(t)}">${esc(t)}${isCustom ? " ×" : ""}</span>`;
+    }).join("")}
+      ${g.add ? `<span class="chip addchip" id="btnAddTag">＋自定义</span>` : ""}
+      ${g.add && S.tags.length ? `<span class="chip addchip" id="btnClearTags">清空已选</span>` : ""}
+    </div>`).join("")
+    + `<div class="tagrow" id="weightRow"></div>`
+    + `<div class="muted" id="tagHint" style="margin-top:6px"></div>`;
+
+  box.querySelectorAll(".chip[data-t]").forEach(el => {
+    el.onclick = () => {
+      const t = el.dataset.t, i = S.tags.indexOf(t);
+      if (i >= 0) S.tags.splice(i, 1);
+      else { S.tags.push(t); if (!(t in S.weights)) S.weights[t] = 50; }
+      saveTagState(); renderTagChips(); reroll();
+    };
+  });
+  const addBtn = $("btnAddTag");
+  if (addBtn) addBtn.onclick = addCustomTagPrompt;
+  const clearBtn = $("btnClearTags");
+  if (clearBtn) clearBtn.onclick = () => { S.tags = []; saveTagState(); renderTagChips(); reroll(); };
+
+  renderWeights();
+  const hint = $("tagHint");
+  if (hint) {
+    hint.textContent = S.tags.length
+      ? "已选：" + S.tags.join(" × ") + "（点带 × 的标签可取消；题材按权重决定主/副）"
+      : "不选 = 全素材池随机；可多选题材，并给每题材料设置权重";
+  }
+}
+
+/* ===== 自定义标签：× 作为独立删除按钮 ===== */
+function deleteCustomTag(name) {
+  S.tags = (S.tags || []).filter(x => x !== name);
+  delete S.customPacks[name];
+  delete TAG_TO_PACK[name];
+  delete GENRE_PACKS["custom_" + name];
+  saveCustomPacks(); saveTagState();
+  renderTagChips(); reroll();
+  toast("已删除自定义标签「" + name + "」");
+}
+
+function renderTagChips() {
+  const box = $("tagGroups");
+  if (!box) return;
+  const builtin = builtinTagSet();
+  const rows = [
+    { name: "题材", tags: genreTagList(), add: true },
+    { name: "元素", tags: TAG_GROUPS[1].tags },
+    { name: "风格", tags: TAG_GROUPS[2].tags }
+  ];
+  box.innerHTML = rows.map(g => `
+    <div class="tagrow"><span class="taglabel">${g.name}</span>${g.tags.map(t => {
+      const isCustom = !builtin.has(t);
+      const on = S.tags.includes(t) ? " on" : "";
+      if (isCustom) {
+        return `<span class="chip custom${on}" data-t="${esc(t)}">${esc(t)}<span class="chipx" data-del="${esc(t)}" title="删除这个自定义标签">×</span></span>`;
+      }
+      return `<span class="chip${on}" data-t="${esc(t)}">${esc(t)}</span>`;
+    }).join("")}
+      ${g.add ? `<span class="chip addchip" id="btnAddTag">＋自定义</span>` : ""}
+      ${g.add && S.tags.length ? `<span class="chip addchip" id="btnClearTags">清空已选</span>` : ""}
+    </div>`).join("")
+    + `<div class="tagrow" id="weightRow"></div>`
+    + `<div class="muted" id="tagHint" style="margin-top:6px"></div>`;
+
+  // 点名字 → 选中/取消
+  box.querySelectorAll(".chip[data-t]").forEach(el => {
+    el.onclick = (ev) => {
+      if (ev.target && ev.target.classList && ev.target.classList.contains("chipx")) return;
+      const t = el.dataset.t, i = S.tags.indexOf(t);
+      if (i >= 0) S.tags.splice(i, 1);
+      else { S.tags.push(t); if (!(t in S.weights)) S.weights[t] = 50; }
+      saveTagState(); renderTagChips(); reroll();
+    };
+  });
+  // 点 × → 删除该自定义标签
+  box.querySelectorAll(".chipx").forEach(el => {
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+      deleteCustomTag(el.dataset.del);
+    };
+  });
+
+  const addBtn = $("btnAddTag");
+  if (addBtn) addBtn.onclick = addCustomTagPrompt;
+  const clearBtn = $("btnClearTags");
+  if (clearBtn) clearBtn.onclick = () => { S.tags = []; saveTagState(); renderTagChips(); reroll(); };
+
+  renderWeights();
+  const hint = $("tagHint");
+  if (hint) {
+    hint.textContent = S.tags.length
+      ? "已选：" + S.tags.join(" × ") + "（点名字＝选中/取消；点自定义标签上的 × ＝彻底删除）"
+      : "不选 = 全素材池随机；可多选题材，并给每题材料设置权重";
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
   loadTagState();
+  healCustomTags();
   loadModels(); reroll(); syncWebButton(); syncProviderUI();
   $("btnStart").onclick = startGame;
   $("btnReroll").onclick = reroll;
