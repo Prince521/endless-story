@@ -1,4 +1,4 @@
-# 无尽故事 · AI 连载模拟器（网页版）
+﻿# 无尽故事 · AI 连载模拟器（网页版）
 
 一个纯前端的 AI 互动小说游戏：随机/自定义开局，三选一推动剧情，带长期记忆、章节推进、多角色语音朗读。
 
@@ -26,8 +26,10 @@ ollama pull gemma4:12b      # 或更小的 qwen2.5:7b
 
 然后点下面两个链接，把文件下到**同一个文件夹**，双击 `enable-local-ollama.bat`：
 
-- [enable-local-ollama.bat](enable-local-ollama.bat)
-- [allow-web-ollama.ps1](allow-web-ollama.ps1)
+- [enable-local-ollama.bat](https://prince521.github.io/endless-story/enable-local-ollama.bat)
+- [allow-web-ollama.ps1](https://prince521.github.io/endless-story/allow-web-ollama.ps1)
+
+（右键 →「链接另存为」保存；如果 Windows 提示被阻止，右键文件 → 属性 → 勾「解除锁定」）
 
 脚本会：设置 `OLLAMA_ORIGINS` → 重启 Ollama → 自动验证。
 （Ollama 默认只允许 localhost，外部站点会 403，这一步就是放行本站。）
