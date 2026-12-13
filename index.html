@@ -1222,7 +1222,7 @@ ${stateLine()}
 }
 
 /* ================= 模型调用 ================= */
-async function ask(messages, opts = {}) {
+async function callModel(messages, opts = {}) {
   const temperature = parseFloat($("temp").value) || 0.95;
   const num_ctx = parseInt($("ctx").value, 10) || 32768;
   const predict = opts.predict || 1100;
@@ -1300,9 +1300,14 @@ async function ask(messages, opts = {}) {
     tokens = data?.eval_count || 0;
   }
 
-  const out = parseLoose(text);
-  out.__sec = ((performance.now() - t0) / 1000).toFixed(1);
-  out.__tokens = tokens;
+  return { text, tokens, ms: (performance.now() - t0) / 1000 };
+}
+
+async function ask(messages, opts = {}) {
+  const r = await callModel(messages, opts);
+  const out = parseLoose(r.text);
+  out.__sec = r.ms.toFixed(1);
+  out.__tokens = r.tokens || 0;
   return out;
 }
 
@@ -2321,25 +2326,79 @@ function renderWeights() {
 }
 
 /* ---- 自定义标签：让 AI 生成一套素材包并存下来 ---- */
+/* ===== 素材生成：JSON 方案 + 行格式方案（更能抗截断） ===== */
+function packFromObject(obj) {
+  const pack = {
+    era: toStrList(obj.era), place: toStrList(obj.place), rule: toStrList(obj.rule), society: toStrList(obj.society),
+    role: toStrList(obj.role), past: toStrList(obj.past), goal: toStrList(obj.goal), secret: toStrList(obj.secret),
+    tone: toStrList(obj.tone), twist: toStrList(obj.twist)
+  };
+  const need = ["era", "place", "rule", "society", "role", "past", "goal", "secret"];
+  const score = need.reduce((n, k) => n + Math.min(pack[k].length, 3), 0);
+  return { pack, score, ok: need.every(k => pack[k].length >= 2) };
+}
+
+/* 解析 "era=甲、乙、丙" 这种行格式 */
+function packFromLines(text) {
+  const keys = ["era", "place", "rule", "society", "role", "past", "goal", "secret", "tone", "twist"];
+  const alias = {
+    "时代": "era", "背景": "era", "地点": "place", "场景": "place", "规则": "rule", "设定": "rule",
+    "社会": "society", "结构": "society", "身份": "role", "主角": "role", "过去": "past", "经历": "past",
+    "目标": "goal", "动机": "goal", "秘密": "secret", "基调": "tone", "氛围": "tone", "转折": "twist", "反转": "twist"
+  };
+  const build = {};
+  for (const k of keys) build[k] = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z\u4e00-\u9fa5]{2,8})\s*[=:：]\s*(.+)$/);
+    if (!m) continue;
+    let key = m[1].trim().toLowerCase();
+    key = alias[m[1].trim()] || (keys.includes(key) ? key : null);
+    if (!key) continue;
+    for (const item of String(m[2]).split(/[、，,;；|]+/)) {
+      const v = item.trim().replace(/^[-*\d.、\s]+/, "").trim();
+      if (v && !build[key].includes(v)) build[key].push(v);
+    }
+  }
+  return packFromObject(build);
+}
+
 async function aiMakePack(name) {
-  const sys = '你是小说素材生成器。只输出 JSON：{"era":[],"place":[],"rule":[],"society":[],"role":[],"past":[],"goal":[],"secret":[],"tone":[],"twist":[]}，每个数组 5 条中文短句，不要解释。';
-  const usr = `为「${name}」这个题材生成素材：
+  S.lastPackError = "";
+  S.lastPackRaw = "";
+
+  // ---- 方案 A：JSON（标准做法，质量最好）----
+  try {
+    const sys = '你是小说素材生成器。只输出 JSON：{"era":[],"place":[],"rule":[],"society":[],"role":[],"past":[],"goal":[],"secret":[],"tone":[],"twist":[]}，每个数组 4 条中文短句，不要解释。';
+    const usr = `为「${name}」这个题材生成素材：
 era 时代背景、place 地点、rule 世界规则、society 社会结构、
 role 主角身份、past 主角过去、goal 主角目标、secret 主角秘密、tone 氛围词、twist 反转点。
-每条 8-20 字，具体、有画面感，避免烂大街的设定。`;
-  try {
-    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr + "\n只输出 JSON，不要输出思考过程。" }], { predict: 1600 });
-    const arr = (v) => Array.isArray(v) ? v.map(s => String(s).trim()).filter(Boolean).slice(0, 8) : [];
-    const pack = {
-      era: arr(r.era), place: arr(r.place), rule: arr(r.rule), society: arr(r.society),
-      role: arr(r.role), past: arr(r.past), goal: arr(r.goal), secret: arr(r.secret),
-      tone: arr(r.tone), twist: arr(r.twist)
-    };
-    const need = ["era", "place", "rule", "society", "role", "past", "goal", "secret"];
-    return need.every(k => pack[k].length >= 3) ? pack : null;
+每条 8-20 字，具体、有画面感。只输出 JSON，不要输出思考过程。`;
+    const r = await callModel([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 2200 });
+    S.lastPackRaw = r.text;
+    const got = packFromObject(parseLoose(r.text));
+    if (got.ok) return got.pack;
+    if (got.score >= 6) { S.lastPackError = "JSON 只拿到部分字段"; return got.pack; }
+    S.lastPackError = "JSON 字段太少";
   } catch (e) {
-    return null;
+    S.lastPackError = String((e && e.message) || e);
   }
+
+  // ---- 方案 B：行格式（不怕截断，小 token 也能用）----
+  try {
+    const sys2 = "你是素材生成器。严格按行输出，不要解释、不要 JSON、不要代码块。";
+    const usr2 = `为「${name}」生成题材素材。输出 10 行，每行格式：字段=内容1、内容2、内容3
+字段依次是：era、place、rule、society、role、past、goal、secret、tone、twist
+每条 6-18 字，具体、有画面感。`;
+    const r2 = await callModel([{ role: "system", content: sys2 }, { role: "user", content: usr2 }], { predict: 900 });
+    S.lastPackRaw = r2.text;
+    const got2 = packFromLines(r2.text);
+    if (got2.ok) { S.lastPackError = ""; return got2.pack; }
+    if (got2.score >= 6) { S.lastPackError = "行格式只拿到部分字段"; return got2.pack; }
+    S.lastPackError = "模型没有输出可用字段";
+  } catch (e) {
+    S.lastPackError = String((e && e.message) || e);
+  }
+  return null;
 }
 
 async function addCustomTagPrompt() {
