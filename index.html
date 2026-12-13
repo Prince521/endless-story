@@ -1,0 +1,2766 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无尽故事 · AI 连载模拟器</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2e3440;
+    --text:#dfe6f2; --dim:#8b96a8; --accent:#e0b464; --accent2:#6fb1a0;
+    --danger:#d1685c; --ok:#7fb069;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:radial-gradient(1100px 560px at 50% -10%, #1b2130 0%, var(--bg) 62%);
+    color:var(--text); font-family:"Noto Serif SC","Source Han Serif SC",Georgia,"Microsoft YaHei",serif;
+    display:flex; flex-direction:column;
+  }
+  header{display:flex; align-items:center; gap:10px; padding:9px 14px; border-bottom:1px solid var(--line);
+    background:rgba(15,17,21,.92); backdrop-filter:blur(6px); flex-wrap:wrap}
+  header h1{font-size:15px; margin:0; letter-spacing:3px; color:var(--accent); font-weight:600}
+  header .spacer{flex:1}
+  select,input,button{font-family:inherit; font-size:13px}
+  select,input[type=text],input[type=number],textarea{
+    background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 8px;
+  }
+  button{background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px;
+    padding:6px 12px; cursor:pointer; transition:.15s}
+  button:hover{border-color:var(--accent); color:var(--accent)}
+  button.primary{background:linear-gradient(180deg,#3a3020,#292318); border-color:#6b5636; color:#f0d9a8}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  main{flex:1; display:grid; grid-template-columns:1fr 330px; min-height:0}
+  #story-col{display:flex; flex-direction:column; min-height:0; padding:18px 26px}
+  #story{flex:1; overflow-y:auto; padding-right:8px; line-height:1.95; font-size:17px}
+  .chapter{color:var(--accent); font-size:14px; letter-spacing:2px; margin:26px 0 12px; text-align:center; opacity:.9}
+  .chapter small{display:block; color:var(--dim); font-size:12px; letter-spacing:1px; margin-top:4px}
+  .narr{white-space:pre-wrap; margin:0 0 16px}
+  .narr em{color:var(--accent); font-style:normal}
+  .action{padding:9px 13px; margin:12px 0; border-left:3px solid var(--accent2);
+    background:rgba(111,177,160,.08); color:#cfe6e0; font-size:15px}
+  .action::before{content:"▶ "; color:var(--accent2)}
+  .meta{color:#6d7789; font-size:11px; margin:-8px 0 14px}
+  #choices{padding:10px 0 4px; display:flex; flex-direction:column; gap:8px}
+  .choice{display:flex; gap:10px; align-items:flex-start; text-align:left; padding:11px 13px;
+    border-radius:8px; background:var(--panel); border:1px solid var(--line); cursor:pointer; transition:.15s}
+  .choice:hover{border-color:var(--accent); transform:translateX(2px)}
+  .choice .k{color:var(--accent); font-weight:700; min-width:16px}
+  .choice .t{flex:1}
+  .choice .risk{font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); color:var(--dim)}
+  .choice .hint{display:block; color:var(--dim); font-size:12px; margin-top:3px}
+  .risk-高{color:#e08a6f; border-color:#6b3a2c}
+  .risk-中{color:#d8a657; border-color:#6b5636}
+  .risk-低{color:#8fb37a; border-color:#43563a}
+  #freebar{display:flex; gap:8px; padding:8px 0 12px}
+  #freebar input{flex:1}
+  aside{border-left:1px solid var(--line); background:rgba(20,23,29,.8); padding:14px;
+    overflow-y:auto; display:flex; flex-direction:column; gap:12px}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:11px 13px}
+  .card h3{margin:0 0 8px; font-size:12px; color:var(--accent); letter-spacing:1px; font-weight:600;
+    display:flex; justify-content:space-between; align-items:center}
+  .card h3 .mini{font-size:11px; color:var(--dim); letter-spacing:0; font-weight:400}
+  .stat{display:flex; justify-content:space-between; font-size:13px; padding:2px 0}
+  .bar{height:6px; border-radius:4px; background:#262c37; overflow:hidden; margin:3px 0 9px}
+  .bar > i{display:block; height:100%; background:linear-gradient(90deg,#7fb069,#e0b464)}
+  .bar.sanity > i{background:linear-gradient(90deg,#6a8caf,#b08fca)}
+  .chips{display:flex; flex-wrap:wrap; gap:5px; margin-top:4px}
+  .chip{font-size:11.5px; padding:2px 8px; border-radius:11px; background:#232936; border:1px solid var(--line); color:#c9d3e2}
+  .muted{color:var(--dim); font-size:12px; line-height:1.6}
+  .kv{display:flex; justify-content:space-between; font-size:12.5px; padding:2px 0}
+  .kv span:last-child{color:#c9d3e2; max-width:60%; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  #memoryText{font-size:12px; color:#b8c2d1; line-height:1.65; max-height:110px; overflow-y:auto; white-space:pre-wrap}
+  #overlay{position:fixed; inset:0; background:rgba(8,9,12,.88); display:flex; align-items:center; justify-content:center;
+    z-index:50; backdrop-filter:blur(3px); padding:20px}
+  #overlay.hidden{display:none}
+  #settingsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.88); display:flex; align-items:center; justify-content:center;
+    z-index:60; backdrop-filter:blur(3px); padding:20px; overflow-y:auto}
+  #voiceOverlay{position:fixed; inset:0; background:rgba(8,9,12,.88); display:flex; align-items:center; justify-content:center;
+    z-index:62; backdrop-filter:blur(3px); padding:20px; overflow-y:auto}
+  #voiceOverlay.hidden{display:none}
+  .seg.speaking{background:rgba(224,180,100,.16); border-radius:4px; box-shadow:0 0 0 2px rgba(224,180,100,.14)}
+  .vrow{display:grid; grid-template-columns:64px 1fr auto 58px auto 58px; gap:8px; align-items:center; margin-bottom:8px; font-size:12.5px}
+  .vname{color:var(--accent); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .vsel{background:#232936; color:#dce4f0; border:1px solid var(--line); border-radius:6px; padding:5px 7px; font-size:12.5px; width:100%}
+  .vnum{width:58px; padding:4px 5px; text-align:center; background:#1a1f28; color:var(--accent); border:1px solid var(--line); border-radius:5px; font-size:12px}
+  .hidden{display:none !important}
+  .modal{width:min(780px,96vw); max-height:92vh; overflow-y:auto; background:var(--panel); border:1px solid var(--line);
+    border-radius:14px; padding:24px 26px; box-shadow:0 24px 70px rgba(0,0,0,.65); position:relative}
+  .modal h2{margin:0 0 4px; color:var(--accent); font-size:20px; letter-spacing:2px}
+  .modal p.sub{margin:0 0 16px; color:var(--dim); font-size:12.5px; line-height:1.7}
+  .tabs{display:flex; gap:6px; margin-bottom:16px}
+  .tab{flex:1; text-align:center; padding:8px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel2); cursor:pointer; font-size:13px; color:var(--dim)}
+  .tab.on{border-color:var(--accent); color:var(--accent); background:#2a2318}
+  .field{margin-bottom:14px}
+  .field label{display:block; font-size:12px; color:var(--dim); margin-bottom:5px}
+  .field textarea{width:100%; min-height:110px; resize:vertical; line-height:1.7; font-size:13.5px}
+  .row{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .pickrow{display:grid; grid-template-columns:auto 1fr; gap:8px; align-items:center; margin-bottom:8px; font-size:13px}
+  .pickrow b{color:var(--accent); font-weight:500; min-width:44px}
+  .pickrow .val{background:#232936; border:1px solid var(--line); border-radius:6px; padding:6px 10px; color:#dce4f0}
+  .pickfield{display:grid; grid-template-columns:44px 1fr; gap:6px 8px; align-items:center; margin-bottom:10px; font-size:13px}
+  .pickfield b{color:var(--accent); font-weight:500}
+  .picksel{width:100%; background:#232936; color:#dce4f0; border:1px solid var(--line);
+    border-radius:6px; padding:7px 9px; font-size:13px}
+  .picksel:focus{outline:none; border-color:var(--accent)}
+  .pickprev{grid-column:2; color:var(--dim); font-size:12px; line-height:1.65; margin-top:-2px}
+  .picksec{font-size:11px; color:var(--dim); letter-spacing:2px; margin:14px 0 7px; padding-bottom:3px; border-bottom:1px solid var(--line)}
+  .picksec:first-child{margin-top:2px}
+  .chip.on{border-color:var(--accent); color:var(--accent); background:#2a2318}
+  .tagrow{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px}
+  .taglabel{font-size:11px; color:var(--dim); min-width:30px; letter-spacing:1px}
+  .addchip{border-style:dashed; color:var(--dim)}
+  .addchip:hover{color:var(--accent); border-color:var(--accent)}
+  .wtag{display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#cfd7e4; background:#232936; border:1px solid var(--line); border-radius:6px; padding:3px 8px}
+  .winput{width:46px; padding:2px 4px; text-align:center; background:#1a1f28; color:var(--accent); border:1px solid var(--line); border-radius:4px; font-size:12px}
+  #toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#2b2418;
+    border:1px solid #6b5636; color:#f0d9a8; padding:9px 16px; border-radius:8px; font-size:13px;
+    opacity:0; pointer-events:none; transition:.25s; z-index:99; max-width:80vw}
+  #toast.show{opacity:1}
+  .thinking{color:var(--dim); font-style:italic}
+  .thinking::after{content:"…"; animation:dots 1.2s steps(4,end) infinite}
+  @keyframes dots{0%{content:"·"}33%{content:"··"}66%{content:"···"}100%{content:"····"}}
+  .badge{font-size:10.5px; padding:1px 6px; border-radius:8px; background:#2a3a2a; color:#9fd08a; border:1px solid #3d5a3d}
+  @media (max-width:900px){ main{grid-template-columns:1fr} aside{display:none} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>无尽故事</h1>
+  <span class="muted" id="hdrInfo">未开始</span>
+  <span class="spacer"></span>
+  <label class="muted">模型</label>
+  <select id="model"></select>
+  <label class="muted">温度</label>
+  <input type="number" id="temp" value="0.95" min="0" max="1.6" step="0.05" style="width:62px">
+  <label class="muted">上下文</label>
+  <select id="ctx">
+    <option value="8192">8K</option>
+    <option value="16384">16K</option>
+    <option value="32768" selected>32K</option>
+    <option value="65536">64K</option>
+    <option value="131072">128K</option>
+    <option value="262144">256K</option>
+    <option value="1048576">1M（需模型支持）</option>
+  </select>
+  <button id="btnNew" class="primary">新故事</button>
+  <button id="btnSave">存档</button>
+  <button id="btnLoad">读档</button>
+  <button id="btnExport">导出</button>
+  <button id="btnImport">导入</button>
+  <button id="btnVoice" title="语音朗读（多角色分音色）">🔊 语音：关</button>
+  <button id="btnVoiceCfg" title="角色语音设置">🎭</button>
+  <button id="btnReload" title="强制刷新页面并接着上次的故事">🔄 重新加载</button>
+  <button id="btnWeb" title="联网检索（百度）">🌐 联网</button>
+  <button id="btnSettings" title="模型设置">⚙</button>
+  <input type="file" id="fileImport" accept=".json" hidden>
+</header>
+
+<main>
+  <section id="story-col">
+    <div id="story"></div>
+    <div id="choices"></div>
+    <div id="freebar">
+      <input type="text" id="freeInput" placeholder="或者自己写一个行动…（回车）" disabled>
+      <button id="freeSend" disabled>执行</button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h3>状态 <span class="mini" id="vDay"></span></h3>
+      <div class="stat"><span>生命</span><span id="vHp">100</span></div>
+      <div class="bar"><i id="barHp" style="width:100%"></i></div>
+      <div class="stat"><span>理智</span><span id="vSan">100</span></div>
+      <div class="bar sanity"><i id="barSan" style="width:100%"></i></div>
+      <div class="stat"><span>金钱</span><span id="vGold">10</span></div>
+      <div class="kv" style="margin-top:6px"><span>地点</span><span id="vLoc">—</span></div>
+    </div>
+
+    <div class="card">
+      <h3>物品</h3>
+      <div class="chips" id="items"><span class="muted">空空如也</span></div>
+    </div>
+
+    <div class="card">
+      <h3>标记 / 关系</h3>
+      <div class="chips" id="flags"><span class="muted">暂无</span></div>
+    </div>
+
+    <div class="card">
+      <h3>长期记忆 <span class="mini" id="memState"></span></h3>
+      <div id="memoryText" class="muted">（还没有积累）</div>
+      <div class="chips" id="facts" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <h3>进度 <span class="mini"><span class="badge" id="vMode">连载</span></span></h3>
+      <div class="kv"><span>章节</span><span id="vChapter">—</span></div>
+      <div class="kv"><span>回合</span><span id="vTurn">0</span></div>
+      <div class="kv"><span>标题</span><span id="vTitle">—</span></div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnUndo" style="flex:1">← 上一回合</button>
+        <button id="btnChapter" style="flex:1">推进章节</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>说明</h3>
+      <p class="muted" style="margin:0">无限模式：故事不会自动结束，生命/理智归零会触发绝境转折。每 8 回合自动整理长期记忆，可玩几百回合。<br>快捷键 1/2/3 选选项。</p>
+    </div>
+  </aside>
+</main>
+
+<div id="overlay">
+  <div class="modal">
+    <button id="btnCloseModal" title="关闭（Esc）" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2 id="startTitle">开始一段无尽故事</h2>
+    <p class="sub">随机生成，或自己写设定。故事不会固定，模型会持续扩写，你永远可以继续。</p>
+
+    <div class="tabs">
+      <div class="tab on" data-mode="premise">💡 一句话 / 梗概</div>
+      <div class="tab" data-mode="random">🎲 随机生成</div>
+      <div class="tab" data-mode="custom">🛠 详细设定</div>
+    </div>
+
+    <div id="panePremise">
+      <div class="field">
+        <label>写一句话、一个梗概，或者一个不想辜负的点子（AI 会补全世界、人物与冲突）</label>
+        <textarea id="premiseText" placeholder="例1：我在雨夜捡到一把会说话的伞。&#10;例2：末世第七年，我开着一辆改装巴士替人送药，妹妹还在北方的隔离区。&#10;例3：一个只会修收音机的少年，某天收到了来自二十年后的求救信号。"></textarea>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button id="btnPremiseExample">给我一个灵感</button>
+        <span class="muted">越短越好，剩下交给模型</span>
+      </div>
+    </div>
+
+    <div id="paneRandom" style="display:none">
+      <div class="picksec">类型与标签（可多选）</div>
+      <div id="tagGroups" style="margin-bottom:12px"></div>
+
+      <div class="picksec">世界观</div>
+      <div class="pickfield"><b>世界</b><select id="selWorld" class="picksel"></select>
+        <div class="pickprev" id="prevWorld">—</div></div>
+
+      <div class="picksec">角色</div>
+      <div class="pickfield"><b>主角</b><select id="selHero" class="picksel"></select>
+        <div class="pickprev" id="prevHero">—</div></div>
+
+      <div class="picksec">氛围与钩子</div>
+      <div class="pickfield"><b>基调</b><select id="selTone" class="picksel"></select>
+        <div class="pickprev" id="prevTone">—</div></div>
+      <div class="pickfield"><b>转折</b><select id="selTwist" class="picksel"></select>
+        <div class="pickprev" id="prevTwist">—</div></div>
+      <div class="row" style="margin:10px 0 4px">
+        <button id="btnReroll">换一批</button>
+        <button id="btnAiRoll">✨ 让 AI 现编一套</button>
+        <span class="muted">每栏给了一组候选，下拉就能换；选中内容显示在下方</span>
+      </div>
+      <div class="muted" id="poolHint" style="margin-top:4px"></div>
+    </div>
+
+    <div id="paneCustom" style="display:none">
+      <div class="field">
+        <label>世界 / 主角 / 目标 / 氛围（随便写，越具体越好）</label>
+        <textarea id="customText" placeholder="例：末日后第 7 年，我是一名开着改装巴士的废土信使，靠运送药品为生。世界被一种会模仿人声的孢子覆盖，夜晚不能开灯。我想攒够钱把妹妹从北方的隔离区接出来。基调：冷峻，偶尔黑色幽默。"></textarea>
+      </div>
+      <div class="field">
+        <label>可选的"开场一段话"（留空则由 AI 写开场）</label>
+        <textarea id="customOpen" style="min-height:70px" placeholder="例：雨下了三天，我在加油站等一个不会来的人。"></textarea>
+      </div>
+    </div>
+
+    <div class="row" style="margin:16px 0 10px">
+      <label class="muted">难度</label>
+      <select id="difficulty">
+        <option value="easy">宽容（归零变重伤，每章一次）</option>
+        <option value="normal" selected>标准（归零即结局）</option>
+        <option value="hardcore">硬核（伤害更重，归零即结局）</option>
+      </select>
+      <label class="muted">文风</label>
+      <select id="style">
+        <option value="standard" selected>默认叙事</option>
+        <option value="grim">冷峻写实</option>
+        <option value="noir">黑色幽默</option>
+        <option value="literary">文艺细腻</option>
+        <option value="horror">恐怖悬疑</option>
+        <option value="wuxia">武侠评书</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <button id="btnStart" class="primary" style="flex:1">让 AI 补全并开始</button>
+    </div>
+  </div>
+</div>
+
+<div id="settingsOverlay" class="hidden">
+  <div class="modal">
+    <button id="btnCloseSettings" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2>模型设置</h2>
+    <p class="sub">本地模型走 Ollama；也可以接云端 API（OpenAI 兼容格式，如 DeepSeek / 月之暗面 / OpenAI）。</p>
+
+    <div class="field">
+      <label>通道</label>
+      <div class="tabs" style="margin-bottom:0">
+        <div class="tab on" data-provider="ollama">🖥 本地 Ollama</div>
+        <div class="tab" data-provider="cloud">☁️ 云端 API</div>
+      </div>
+    </div>
+
+    <div id="paneCloud" style="display:none">
+      <div class="field">
+        <label>Base URL（OpenAI 兼容根地址）</label>
+        <input type="text" id="cloudBase" style="width:100%" placeholder="https://api.deepseek.com/v1">
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input type="text" id="cloudKey" style="width:100%" placeholder="sk-...">
+      </div>
+      <div class="field">
+        <label>模型名</label>
+        <input type="text" id="cloudModel" style="width:100%" placeholder="deepseek-flash">
+        <div class="row" style="margin-top:6px">
+          <button id="btnListModels">🔍 检测可用模型</button>
+          <select id="cloudModelPick" style="flex:1; display:none"></select>
+        </div>
+      </div>
+      <div class="row">
+        <button id="btnTestCloud">测试连接</button>
+        <span class="muted" id="cloudStatus"></span>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:14px">
+      <label>联网检索</label>
+      <label class="muted" style="display:flex; gap:8px; align-items:center; cursor:pointer">
+        <input type="checkbox" id="webToggle"> 每回合前用百度检索资料，交给模型参考（需要网络）
+      </label>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button id="btnSelfCheck">🩺 自检（Ollama / 模型）</button>
+      <span class="muted" id="selfCheckStatus"></span>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="btnSaveSettings" class="primary" style="flex:1">保存设置</button>
+      <button id="btnCancelSettings">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="voiceOverlay" class="hidden">
+  <div class="modal">
+    <button id="btnCloseVoice" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2>角色语音</h2>
+    <p class="sub">不同角色自动分配不同音色，可手动改。语音来自系统/浏览器，不需要联网。</p>
+    <div class="row" style="margin:10px 0 12px; gap:14px">
+      <label class="muted" style="display:flex; gap:6px; align-items:center; cursor:pointer">
+        <input type="checkbox" id="voiceDialogueOnly"> 只听对话（跳过旁白）
+      </label>
+      <span class="muted">全局语速</span>
+      <input type="range" id="voiceSpeed" min="0.6" max="1.8" step="0.05" style="width:130px">
+      <span class="muted" id="voiceSpeedVal">1.00×</span>
+    </div>
+    <div id="voiceRoles"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnVoiceTest">🔊 试听上一段</button>
+      <button id="btnVoiceStop">■ 停止</button>
+      <button id="btnCloseVoice2" class="primary" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ================= 随机素材池（组合式，不是固定剧本） ================= */
+const POOL = {
+  world: [
+    "一座被潮水半淹的旧城，退潮时能看见水下的街道",
+    "灵气枯竭后改用「蒸汽+符箓」的东方工业城",
+    "轨道电梯断裂后的殖民卫星残骸带",
+    "建立在一头死去巨兽背上的移动城邦",
+    "全民使用记忆芯片、可按月租用他人人生的都市",
+    "被永夜笼罩、只能靠发光菌照明的林海",
+    "一座每天午夜重置记忆的边境小镇",
+    "地底百层的矿道社会，最底层流传着地表传说",
+    "二战余烬里、靠无线电与密码维生的孤岛站",
+    "被规则怪谈污染、必须按《守则》生活的高中",
+    "一个所有死亡都会被直播的竞技大陆",
+    "雪原上定期「迁徙」的列车城邦",
+    "被神谕统治、每年献祭一名「记名者」的河谷",
+    "海洋深处苏醒的古代城市，居民全是打捞者"
+  ],
+  hero: [
+    "一个靠替人写遗书为生的落魄文人",
+    "欠了三条命债的赏金猎人",
+    "被公司裁掉后开始倒卖零件的工程师",
+    "能听见死者最后一句话的殡仪学徒",
+    "伪装成男人的女镖师",
+    "记忆被删过三次的档案管理员",
+    "只会修收音机的少年",
+    "在赌场当荷官的逃亡者",
+    "为还债替宗门试药的杂役",
+    "刚刚继承了一家倒闭侦探所的新手",
+    "被迫替人顶罪的前警员",
+    "在小镇开面馆、刀法极快的老板娘"
+  ],
+  tone: ["冷峻克制", "黑色幽默", "阴郁诡秘", "热血江湖", "荒诞戏谑", "温情疗愈", "赛博冷感"],
+  twist: [
+    "主角的记忆不可靠，有一半是伪造的",
+    "身边最信任的人早已死了，现在的「他」是替身",
+    "这个世界每七天重置一次，只有主角记得",
+    "主角其实是被派来毁灭这里的人",
+    "所有NPC都在等主角说出某句特定的话",
+    "时间正在倒流，人们却以为在前进",
+    "主角身上有一份所有人都想要的地图，但他自己不知道",
+    "所谓的「敌人」其实是未来的自己"
+  ]
+};
+
+/* ===== 组合式随机池：每类几十项基数，组合出天文数字 ===== */
+const WORLD_PARTS = {
+  era: [
+    "灵气刚复苏的近代", "灵气彻底枯竭的三百年后", "大灾变后的第七年", "轨道电梯建成后的第十年",
+    "蒸汽与符箓并行的清末", "星际殖民的第三代", "永夜降临的第二个冬天", "民国二十六年的雨季",
+    "王朝倾覆前夜", "神明退场后的第一个世纪", "记忆可以上载的赛博纪元", "人类退回城邦的中世纪",
+    "月球基地失联的第三十天", "大迁徙开始的那一年", "海底城市启用的第十年", "时间流速异常的第二个月",
+    "冬天再也没结束的那几年", "神明降临后的第五年", "战争结束但和平没来的年代", "最后一个夏天",
+    "灵气复苏后的第十一天", "第一场雪还没化的三月", "城墙倒塌的那一夜", "大瘟疫过去的第三个春天",
+    "第一台时间机器试运行之后", "地球停止自转的第七个月", "海水漫过第九道堤坝的那年",
+    "通缉令贴满全城的那个秋天", "所有钟表停摆的星期五", "最后一座图书馆被烧掉之后",
+    "城市开始反向生长的第二年", "第一艘方舟启航之后", "夏天开始变长的第五年",
+    "皇帝出逃的第三天", "有人在夜里敲响第一口钟的那年"
+  ],
+  place: [
+    "沿海旧城", "高原矿镇", "地下百层城", "漂浮的岛群", "沙漠绿洲", "雪山驿站", "沉没的海底都市",
+    "无边森林深处", "废弃研究所", "边境港口", "雨林深处", "冻结的湖城", "巨兽背负的移动城",
+    "边境线的哨站", "环形山基地", "山间孤儿院", "海盗横行的群岛", "无声的工业区", "古战场遗迹",
+    "常年雾天的县城", "悬崖上的小镇", "废弃的火车站", "盐湖上的公路", "废弃的水电站",
+    "蜂巢一样的贫民区", "山顶的观象台", "地下墓群上方的村子", "收割季的农场", "废弃的游乐园",
+    "跨江大桥下的棚户", "沙漠里的信号塔", "半沉的货轮", "被圈起来的禁区", "朝圣者聚集的城", "无人接手的老宅"
+  ],
+  rule: [
+    "灵气会随情绪涨落", "时间每过七天回退一次", "记忆可以买卖", "死者的最后一句话会留在原地",
+    "梦境能被人闯入", "夜里不能点灯", "名字一旦被叫出就会被追踪", "说谎会立刻显形", "影子会背叛主人",
+    "每个人背上都有一串倒计时", "水面下藏着另一座城市", "月光会带走记忆", "许愿必须付出等价的痛",
+    "身上的伤口会开出花", "睡着就可能醒不过来", "数字有实体", "每面镜子都通向别处",
+    "城市在缓慢下沉", "有人正在擦掉这个世界的边缘", "孩子生下来就没有名字", "雨只下在伤心的地方",
+    "被拍照的人会少一段记忆", "任何人都不能说“不”", "所有的门在午夜同时打开三秒", "血可以当钱用",
+    "歌声能让死者短暂回魂", "每件旧物都记得前主人", "说出的话会变成石头", "只有孩子能看见真正的星空",
+    "伤口可以转移给自愿的人", "名字越多的人活得越久", "影子有独立的时间", "地面会随心情变软",
+    "死人需要有人替他走完最后一段路", "每一滴眼泪都会长出东西"
+  ],
+  society: [
+    "宗门林立，强者为尊", "公司统治，一切标价", "军阀割据，村落自治", "教会掌权，异端审判",
+    "无政府，靠私刑维持秩序", "王庭残余，贵族仍在", "自治村落，长老会说了算", "雇佣兵当家",
+    "学者结社掌控知识", "流民聚居，弱肉强食", "军队管制，宵禁严格", "商队联盟，靠契约运转",
+    "行会垄断手艺，徒弟要签字据", "黑市比官府管用", "僧侣与商贾共治", "世家分治，联姻定生死",
+    "由一群孩子主持的议事会", "法官由抽签产生", "秘密警察盯着每一户", "流亡政府躲在船上",
+    "水权决定谁能说话", "移民与本地人分住两岸", "靠赌局解决争端的城", "每年选出一位“祭品城主”"
+  ]
+};
+
+const HERO_PARTS = {
+  role: [
+    "靠替人写遗书为生的落魄文人", "欠了三条命债的赏金猎人", "被公司裁掉后开始倒卖零件的工程师",
+    "能听见死者最后一句话的殡仪学徒", "伪装成男人的女镖师", "记忆被删过三次的档案管理员",
+    "只会修收音机的少年", "在赌场当荷官的逃亡者", "为还债替宗门试药的杂役", "刚继承一家倒闭侦探所的新手",
+    "被迫替人顶罪的前警员", "在小镇开面馆、刀法极快的老板娘", "靠卖假地图为生的向导", "只接熟客的私人医生",
+    "背着尸体赶路的赶尸人", "被逐出师门的符师", "在夜市摆摊的占卜师", "替黑帮记账的会计",
+    "退役的机甲驾驶员", "在边境收尸的清洁工", "靠模仿别人声音行骗的骗子", "给亡者画像的画师",
+    "守灯塔的哑巴", "在废土跑单帮的信使", "帮人复仇的毒师", "掌管一座旧图书馆的管理员",
+    "专门修复老唱片的手艺人", "在深山里采药的孤女", "被所有门派拒收的剑童", "帮人打捞沉船的打捞者",
+    "在渡口摆渡的船夫", "专修老式义体的技工", "靠走钢丝偷东西的贼", "给大户人家教书的塾师",
+    "在码头写信的代笔先生", "靠养信鸽传消息的中间人", "收旧货的独眼老头", "在教堂管风琴的乐师",
+    "替人看守墓地的少年", "靠闻气味辨认毒物的调香师", "骑着破摩托送药的姑娘", "在大剧院卖票的瘸子",
+    "会拆炸弹的裁缝", "被通缉的前校尉", "在荒原收留旅人的老板娘"
+  ],
+  past: [
+    "是那场大火唯一的幸存者", "曾亲手把最好的朋友送进牢里", "家道中落，从云端跌到泥里",
+    "在上一场战争里丢了半张脸", "被最信任的师父出卖", "曾经背叛过救命恩人", "从人贩子手里逃出来",
+    "亲手埋了自己的全家", "在海上漂了三天才被救起", "因为一个谎言家破人亡", "被逐出家族，名字被抹掉",
+    "曾在瘟疫里替人收尸三个月", "误杀过一个孩子", "为了活下去卖掉了自己的记忆",
+    "曾经是别人故事里的反派", "从一场集体自杀里一个人活下来", "曾在雪崩里丢下同伴",
+    "是从一场屠杀里被抱出来的婴儿", "曾替人顶下杀人的罪", "被自己的影子出卖过",
+    "亲眼看着村子被烧", "在山洞里躲了整整一个冬天", "曾把唯一的药让给陌生人",
+    "被迫在敌人面前认了亲", "从高塔上跳下却活了下来", "曾经用别人的名字活了三年",
+    "被关在地窖里长大", "亲手拆掉了自己做的机器", "卖掉了父亲留下的一把刀", "曾被人当作祭品绑上石台"
+  ],
+  goal: [
+    "找回被删掉的那段记忆", "把妹妹从隔离区接出来", "攒够钱赎出被卖掉的同伴", "查明当年那场大火的真相",
+    "让背叛自己的人付出代价", "把一封信送到再也不会回信的人手里", "找到传说中能治好母亲病的药",
+    "弄清自己到底是谁", "替死去的人把话带到", "逃到没有人认识自己的地方",
+    "在旧城彻底沉没之前找到出口", "把一套祖传的手艺传下去", "找到那个反复出现在梦里的人",
+    "把那口棺材送到它该去的地方", "回到出生的村子看一眼那棵树", "让这座城再撑过一个冬天",
+    "把一个人从死牢里换出来", "找到那只咬伤自己孩子的兽", "把欠下的三十条命还清",
+    "找出谁在夜里替自己点了灯", "送一批药进封锁区", "让村子在雪化之前搬走",
+    "学会那门失传的手艺", "找到父亲留下的那封信", "把那面旗重新挂上城楼",
+    "在最后一班船开走前上船", "还清那笔永远算不清的债", "找到会说人话的那只鸟",
+    "让死去的妹妹入土", "把这座桥修完"
+  ],
+  secret: [
+    "主角的记忆有一半是伪造的", "身边最信任的人是替身", "这个世界每七天重置一次，只有主角记得",
+    "主角其实是被派来毁灭这里的人", "所有人都在等主角说出某一句特定的话",
+    "时间正在倒流，人们却以为在前进", "主角身上有一份所有人都想要的地图，但他自己不知道",
+    "所谓的敌人其实是未来的自己", "主角已经在几百年前死过一次", "主角能听见的不是死者的声音，而是自己的",
+    "这个镇子的人都不是活人", "主角的名字是别人的", "有人一直在替主角活着",
+    "主角的每次选择都会杀死另一个世界的自己", "主角是被写出来的", "那个追捕主角的人是他的亲生父亲",
+    "主角每说一次谎，身边就会有东西成真", "那个一直帮助主角的人才是幕后黑手",
+    "主角早已被替换，现在的记忆是复制的", "主角的师父还活着，而且是仇人",
+    "主角身上有条纹，像某种编号", "这座城的核心其实是活的",
+    "主角每救一个人，记忆就少一块", "那个孩子叫主角“爸爸”，但主角不认识他",
+    "主角是被派来监视自己的", "主角的名字出现在通缉令上，照片却是别人的",
+    "主角一直以为的故乡，是伪造的布景", "追捕名单上第一个名字是主角",
+    "主角的血能唤醒某种东西", "有人在用主角的旧伤当钥匙",
+    "主角写过一份名单，上面有所有人的死法", "那个老人在等主角杀他",
+    "主角能听见的不是声音，是对方没说出的话", "主角的左手不是自己的",
+    "这城的钟声每响一次，就有一个人被忘掉", "主角答应过某个条件，只是忘了"
+  ]
+};
+
+const TONES = [
+  "冷峻克制", "黑色幽默", "阴郁诡秘", "热血江湖", "荒诞戏谑", "温情疗愈", "赛博冷感",
+  "古典哀婉", "悬疑推理", "残酷童话", "市井烟火", "孤独清冷", "癫狂谵妄", "明亮的绝望",
+  "温柔恐怖", "旧梦挽歌", "少年意气", "绝望中的幽默", "冷冽的浪漫", "医学般的冷静",
+  "宗教式的庄严", "黑色浪漫", "荒郊野谈", "都市孤独", "时代挽歌", "克制的温柔",
+  "冷面幽默", "暗潮汹涌", "苍凉辽阔", "细腻悲悯", "神经质", "湿冷的诗意", "荒原疏离",
+  "旧报纸质感", "少年热血", "暮年回望", "宗教式肃穆", "市井暖意", "冷酷解剖", "梦境质感",
+  "夏日躁动", "冬夜围炉", "江湖快意", "档案体", "传说口吻", "监听的窒息", "公路片节奏",
+  "黑色童话", "世纪末颓废", "高纬度寂静", "宫廷暗流", "病态温柔", "冷兵器写实", "赛博抒情",
+  "废墟浪漫", "边地荒寒", "山野怪谈", "侦探冷静", "诗化暴力", "大时代小人物"
+];
+
+const TWISTS = [
+  "主角的记忆不可靠，有一半是伪造的", "身边最信任的人早已死了，现在的他是替身",
+  "这个世界每七天重置一次，只有主角记得", "主角其实是被派来毁灭这里的人",
+  "所有 NPC 都在等主角说出某句特定的话", "时间正在倒流，人们却以为在前进",
+  "主角身上有一份所有人都想要的地图，但他不知道", "所谓的敌人其实是未来的自己",
+  "主角已经在几百年前死过一次", "主角能听见的不是死者的声音，而是自己的",
+  "这座小镇里的人都已不是活人", "主角的名字其实属于另一个人", "有人一直在替主角活着",
+  "主角的每次选择都在杀死另一个世界的自己", "主角是被写出来的角色",
+  "追捕主角的人是他的亲生父亲", "主角是唯一能打开那扇门的人，门后是自己",
+  "主角每说一次谎，身边就会有东西成真", "那个一直帮助主角的人才是幕后黑手",
+  "主角的伤口会说话", "这个世界是某个人的梦境，主角是梦里的漏洞",
+  "主角其实已经老得记不清自己年轻的样子", "主角爱的人从未存在过",
+  "主角每睡一觉就会忘记一个人", "主角看见的月亮是伪造的", "这座城在倒着建",
+  "主角手里握着的是别人的遗物", "主角的身体里住着两个人", "所有死者的名字都刻在主角背上",
+  "主角是被献祭的祭品，但他自己选择了这条路", "这里的人说话都会少一个字，没人注意到",
+  "主角有一个从未见过面的孩子", "未来的主角回来阻止自己", "那场灾难没有发生，是世界记错了",
+  "主角的记忆里有一段是别人的", "主角每天醒来，房间都少一件东西",
+  "镜子里的主角比本人大一岁", "主角是唯一不被规则影响的人，也是唯一被规则追杀的人",
+  "这个镇上的人都是同一个人的不同版本", "主角杀死的人第二天会以另一个身份回来",
+  "主角追查的案子，凶手是他自己", "主角会被所有人遗忘，除了一个孩子",
+  "主角的倒影做了他没做过的事", "时间只在主角周围正常流动", "主角其实一直在同一个夜晚里",
+  "这个世界正在被谁一页一页撕掉", "主角听见的脚步声是自己十年后的",
+  "那个孩子说，他见过主角的死", "主角的名字一旦被念出，就会有东西来",
+  "这具身体不是主角原来的身体", "主角每救一个人，就会有一个陌生人死去",
+  "山里那座庙供的是主角自己", "主角从未离开过这个房间",
+  "有人在用主角的人生写一本书", "主角的伤口会自动愈合，但会转移到别人身上",
+  "这里的所有人都欠主角一条命", "主角的记忆里藏着一段不该被想起的语言",
+  "这个世界有第二个太阳，但只有主角能看见", "主角的每一次心跳，都会让某处少一个人",
+  "有人在等主角长大，已经等了几百年",
+  "主角每天醒来都会多出一件不属于自己的物品", "这个镇子的钟楼只在主角路过时敲响",
+  "主角的伤口会浮现出别人的字迹", "有人在替主角写日记，而且写的是未来",
+  "主角见过的每一个人都戴着同一枚戒指", "这座城没有影子，除了主角",
+  "主角的年纪每过一年反而小一岁", "有人在夜里给主角留下饭菜，从不露面",
+  "主角的名字在别的城市已经被人用过", "那群人叫主角“第七个”",
+  "主角梦里出现的地方，第二天会真实出现", "主角从没照过镜子，因为镜子里没有人",
+  "这具身体的原主人还活着，正在找主角", "主角每说一句真话，就会有人死",
+  "这座城的雨只落在主角头上", "主角记得所有死者的名字，却不记得自己的",
+  "那个一直在主角身后的脚步声，属于主角自己", "主角收到一封自己写的信，字迹却不同",
+  "有人把主角的过去做成了标本，锁在地下室", "主角的手机会收到未来的自己发来的短信",
+  "镇上的老人说，主角三十年前来过", "主角的影子里有另一个人在动",
+  "所有的门牌号都在减少", "主角的伤口是某种文字，只有死人能读",
+  "有人一直在替主角打扫房间", "主角每天都会收到同一天的报纸",
+  "那个孩子说，主角昨晚救过他，但主角没有记忆", "这座桥每天多长出一根栏杆",
+  "主角的名字不能被说出，一说就会有人消失", "主角其实是被买来的",
+  "主角的血型不属于这个世界", "有人把整个小镇做成了一个实验",
+  "主角每天都会忘记一件事，但记得自己忘了什么", "那个老人在等主角问出一个问题",
+  "主角身上有张地图，只有伤口愈合时才能看见", "这座城的人都在等一场不会来的雨",
+  "主角能听见自己死时的声音", "有人在用主角的名字签下契约",
+  "主角的镜子每天少一条划痕", "那个孩子的画里，总有一个倒下的人",
+  "主角曾经给这里所有人下过毒", "主角的影子比主角先到",
+  "这里所有人都不会老，除了主角", "主角的梦里有一扇门，门外是白天",
+  "有人在数主角的呼吸", "主角走过的路，草会长得特别快",
+  "那个追捕者每次都放过主角一次", "主角的记忆里有一段别人的童年",
+  "这座城的所有钟都慢了三分钟", "主角每次说谎，就会有一个陌生人敲门",
+  "主角其实已经死过七次", "有人把主角的人生写成剧本，正在招募演员",
+  "主角的痛觉是别人的", "那个女孩在等主角认出她",
+  "主角身上有七个名字，只有一个是自己的", "这座城的边界每天都在缩小",
+  "主角醒得太早，一切都还没发生", "有人在替主角活另一半的人生",
+  "主角的影子会说谎", "那个老人把主角的名字刻在了墓碑上",
+  "主角的每一次呼吸都在改变天气", "主角收到的信上只有一句话：别回头",
+  "这座城的地下有一具巨大的骨骸", "主角的旧伤会在他撒谎时重新裂开",
+  "所有人都不记得主角的名字，除了一个哑巴", "主角的头发在变白，而他只有十九岁",
+  "那个一直在唱歌的人，已经唱了三天", "主角出生那天，这座城下了雪",
+  "主角的影子拒绝离开地面", "有人每天替主角死一次",
+  "主角说不出“我”这个字", "那个孩子一直在等主角叫他的名字",
+  "主角的记忆会随天气改变", "这座城的井里传来别人的聊天声",
+  "主角的左手比右手老十岁", "有人在主角的房间留一盏灯，不管有没有人来",
+  "主角每说一个数字，就会有一件事发生", "主角的伤口从不流血，只流白色的东西",
+  "那个老人在夜里修补一件永远修不好的东西", "主角的梦被卖过好几次",
+  "这座城的狗都不叫，只有主角路过时才叫", "主角在别人的记忆里是一个坏人",
+  "有人把主角的脸画在墙上，然后划掉", "主角能听见时间流走的声音",
+  "那个孩子在等一个人来接，已经等了三十年", "主角的脚印在雪地里往回走",
+  "这座城的每个孩子都有一本主角的日记", "主角的伤疤在夜里会发光",
+  "有人在替主角准备一场葬礼", "主角从没离开过这条街，却记得所有的远方",
+  "那个老人每天都在数主人家的窗户", "主角的心跳和城里的钟同步",
+  "主角的血液能让死物短暂复活", "这座城的边界上有一排空椅子",
+  "主角写给自己的信，有一半是别人的笔迹", "那个女孩每天都在同一个路口等车",
+  "主角的影子在教他写字", "主角的记忆里有一个从没见过的妹妹",
+  "有人给主角的父母寄了一封讣告，主角还活着", "这座城的雨会把人的记忆洗掉",
+  "主角能闻到自己死亡的味道", "那个老人把钥匙吃了下去",
+  "主角每走一步，就有一段记忆被删掉", "这座城的人都在假装喜欢主角",
+  "主角的名字有一半是错的", "有人在深夜给主角剪指甲",
+  "主角的血滴在地上会长出草", "主角的梦是别人的回忆",
+  "那个孩子在等一场雪", "主角的鞋底永远洗不干净",
+  "这座城的钟声能让人想起死去的人", "主角的左手无名指有一道旧婚痕",
+  "有人把主角的照片放进别人的相册", "主角的呼吸里有别人的声音",
+  "这座城所有的镜子都被蒙上了布", "主角每次闭眼都会看见同一间屋子",
+  "那个老人每天都在等一个不说名字的人", "主角的伤口里埋着一枚铜钱",
+  "这座城的钟停了三十年，昨天突然响了", "主角的影子在替他挨打",
+  "主角记得所有没发生的事", "那个女孩的手总是冰的，即使夏天",
+  "主角的头发里藏着一段密码", "这座城的夜里会有第二个月亮",
+  "主角每说一句话，就有一盏灯熄灭", "那个孩子在等一个答案",
+  "主角的梦里有人在数他的手指", "有人把主角的旧衣服穿在别人身上",
+  "主角的伤口结痂后会出现地名", "这座城的河是从东往西流的",
+  "主角的记忆里有一整座不存在的城市", "那个老人把自己的名字卖掉了",
+  "主角的呼吸能让火变冷", "这座城的猫都在夜里开会",
+  "主角的鞋印只有一半", "那个女孩说她见过主角死",
+  "主角的伤疤拼起来是一个“逃”字", "这座城的门都朝里开",
+  "主角的影子先于他说话", "有人在等主角说出最后一个词"
+];
+
+/* ===== 扩充：基调 +60，转折加组合式生成 ===== */
+const MORE_TONES = [
+  "潮湿的宿命感", "明亮的残忍", "冷铁与月光", "疲惫的浪漫", "市井的荒凉", "梦境般的秩序",
+  "沙哑的诗", "沉闷的爆裂", "温柔的解构", "少年老成", "无人接听的电话", "灰烬味",
+  "雪原上的独白", "嘈杂中的安静", "未完成的悲剧", "戏谑的庄严", "疲惫的英雄主义", "冷静的迷恋",
+  "冬天的幽默", "碎玻璃般的锋利", "缓慢的惊悚", "民间的庄严", "玻璃纸般的脆弱", "北方的空旷",
+  "潮湿的黑色", "过曝的日常", "锈味的温情", "深夜的理性", "失语的温柔", "燃尽的青春",
+  "折叠的时间", "沉默的暴力", "轻快的绝望", "雨天的审判", "白色的恐怖", "年久失修的梦",
+  "被删掉的段落", "干枯的抒情", "粗粝的日常", "明亮的噪音", "老派的浪漫", "冷淡的慈悲",
+  "空屋的回声", "慢速的追逐", "咸味的悲哀", "被遗忘的史诗", "街头的哲学", "半醒的预言",
+  "干净的恶意", "被折叠的乡愁", "低烧的清醒", "纸上的战争", "沉没的日常", "体面的疯狂",
+  "暖色的恐怖", "迟到的复仇", "走调的挽歌", "泥土味的诗", "过分安静的夜", "有礼貌的残忍"
+];
+TONES.push(...MORE_TONES);
+
+/* 组合式转折：主体 × 时机 × 现象，例如「主角的影子只在夜里换位置」 */
+const TWIST_PARTS = {
+  subj: [
+    "主角的影子", "主角的口袋", "主角的伤口", "城里的钟", "城里的井", "那个孩子",
+    "那个老人", "那个女孩", "镜子里的自己", "城里的狗", "主角的名字", "那封信",
+    "主角的左手", "夜里亮着的灯", "城门口的石狮子", "主角的鞋"
+  ],
+  when: ["只在夜里", "每到雨天", "从不", "每天", "总在午夜", "在无人的时候", "在大雪之后", "在主角撒谎时"],
+  act: [
+    "变冷", "说话", "换位置", "发光", "多出一样东西", "少一样东西", "出现", "消失",
+    "唱歌", "流出血", "写出字", "变重", "自己打开", "变成别人的样子"
+  ]
+};
+
+function composeTwist() {
+  return pick(TWIST_PARTS.subj) + pick(TWIST_PARTS.when) + pick(TWIST_PARTS.act) + "。";
+}
+
+/* ===== 倾向素材包：每个倾向一套专用零件，保证类型味道统一 ===== */
+const TENDENCIES = [
+  { key: "none", name: "无倾向" },
+  { key: "scifi", name: "科幻" },
+  { key: "xianxia", name: "修仙" },
+  { key: "mystery", name: "悬疑" },
+  { key: "horror", name: "恐怖" },
+  { key: "wuxia", name: "武侠" },
+  { key: "urban", name: "都市" },
+  { key: "fantasy", name: "奇幻" },
+  { key: "wasteland", name: "废土" }
+];
+
+function tendName(key) {
+  const x = TENDENCIES.find(t => t.key === key);
+  return x ? x.name : "无倾向";
+}
+
+const GENRE_PACKS = {
+  scifi: {
+    era: ["星际殖民第三代", "轨道电梯建成后的第十年", "AI 托管人类的第七十年", "月面城市自治的第三年"],
+    place: ["环形山基地", "废弃空间站", "深海数据舱", "近地轨道城", "行星矿站", "冷冻舱区"],
+    rule: ["记忆可以上载与买卖", "所有对话都被归档", "AI 只允许回答一个问题", "重力是定额分配的资源", "死亡必须提前申请"],
+    society: ["由企业议会统治", "AI 与人类代表共治", "按贡献度分级配给", "殖民地各自为政"],
+    role: ["负责检修外壳的太空焊工", "被裁掉的导航员", "替人保管记忆的档案员", "冷冻舱的维护技师", "走私旧硬件的跑单帮", "舰上唯一的医生"],
+    past: ["是那场舱体失压事故唯一的幸存者", "卖掉过自己的三年记忆", "曾把整船人送进休眠", "被公司注销过公民编号"],
+    goal: ["把一份证据送到地球", "找回被回收的童年记忆", "在天亮前修好氧气循环", "让整艘船的人都活下去"],
+    secret: ["主角的记忆被人改过三次", "船上多出一个不存在的人", "AI 其实一直在替主角做决定", "这座城其实是艘船"],
+    tone: ["赛博冷感", "高纬度寂静", "冷酷解剖", "疲惫的浪漫"],
+    twist: ["主角的身体是租来的，租期只剩七天", "船上所有人都是备份，除了主角", "信号延迟三年，主角在和过去对话"]
+  },
+  xianxia: {
+    era: ["灵气复苏后的第十一天", "宗门大比前夜", "天劫将至的第三年", "飞升之路断绝的百年后"],
+    place: ["云雾中的剑冢", "山下的小镇", "被封印的魔渊口", "灵脉枯竭的废宗", "炼丹房后的竹林", "登仙台"],
+    rule: ["修为可以用寿元换", "说出的誓言会成真", "灵气随情绪涨落", "名字一旦入册便无法脱离宗门"],
+    society: ["宗门林立，强者为尊", "由长老会决定生死", "散修自组盟约", "魔道与正道互不越界"],
+    role: ["被逐出师门的杂役弟子", "替人试丹的药童", "守剑冢的哑巴剑童", "山下替人算命的女修", "被宗门通缉的散修", "替人炼器的铁匠"],
+    past: ["曾亲手毁了师门的牌位", "是被献祭后活下来的祭品", "背上刻着一段封印", "曾把师父的剑折断"],
+    goal: ["找回被夺走的本命剑", "替师门洗清一桩旧案", "在飞升之前见一个人", "把一枚丹药送到山下"],
+    secret: ["主角的灵根是别人的", "那位仙尊其实是主角自己", "师门上下都知道一个主角不知道的秘密", "主角已经死过一次，只是没人告诉他"],
+    tone: ["古典哀婉", "热血江湖", "江湖快意", "冷冽的浪漫"],
+    twist: ["主角修的不是仙，是别人的命", "这座山每到月圆就少一层", "主角的剑认识一个他不认识的人"]
+  },
+  mystery: {
+    era: ["民国二十六年的雨季", "连环失踪案发生的第三个月", "雪夜封城的第七天", "旧案重启的那一周"],
+    place: ["雨夜的旧公寓", "城郊的疗养院", "停业的剧院", "码头仓库", "雾中的车站", "老式照相馆"],
+    rule: ["每具尸体都会少一样东西", "目击者的证词互相矛盾", "所有的钟都停在同一个时刻", "死者的房间总被整理过"],
+    society: ["巡捕房与帮会并行", "报社掌握舆论", "富商把持一切", "巡捕内部有人通风报信"],
+    role: ["报社的见习记者", "被停职的巡捕", "替人拍照的摄影师", "疗养院的夜班护士", "替人跑腿的线人", "当铺的伙计"],
+    past: ["曾办错一桩案子害死无辜者", "是那场火灾里被抱出来的孩子", "有个从没找到的失踪亲人", "被人冒用过身份"],
+    goal: ["查清姐姐的死因", "把一封信交给死者的遗孀", "在下一具尸体出现前找到凶手", "洗清自己的嫌疑"],
+    secret: ["主角就是当年失踪的那个人", "凶手一直在帮主角", "所有证人都记得不同的主角", "主角的记忆里有一整天是空的"],
+    tone: ["悬疑推理", "潮湿的黑色", "雨天的审判", "冷静的迷恋"],
+    twist: ["主角调查的案子，死者是明天的自己", "所有线索都指向一间不存在的房号", "凶手留下的字迹和主角一模一样"]
+  },
+  horror: {
+    era: ["雾灾后的第一个冬天", "祠堂开光的第七天", "全城停电的第三夜", "山神祭前的最后一周"],
+    place: ["被水淹的旧村", "山中的祠堂", "停摆的医院", "无人的寄宿学校", "荒废的纸扎铺", "走不到头的走廊"],
+    rule: ["夜里不能点灯", "不能回头，不能应声", "镜子里的人比你慢半拍", "每个房间的钟都不一样"],
+    society: ["村里的老人说了算", "守夜人维持秩序", "外来者不被允许过夜", "所有人都假装没看见"],
+    role: ["回乡奔丧的年轻人", "替人扎纸活的匠人", "值夜班的护士", "被困在学校的代课老师", "跑夜车的司机", "守祠堂的孤老"],
+    past: ["小时候在这条巷子里走失过", "曾在这里埋过一只动物", "家里有人死得不明不白", "曾在夜里听见有人叫自己的名字"],
+    goal: ["在鸡叫前走出这条巷子", "找到失踪的妹妹", "把那口棺材送出村", "弄明白镜子里的东西是谁"],
+    secret: ["村里的人早就不是活人", "主角一直在同一个夜里", "那个跟着主角的孩子，是主角自己", "这座宅子记得每一任主人"],
+    tone: ["温柔恐怖", "阴郁诡秘", "白色的恐怖", "缓慢的惊悚"],
+    twist: ["主角每走一步，就有一个人被忘掉", "镜子里的人替主角活了一整天", "这栋楼的每一层都是同一个房间"]
+  },
+  wuxia: {
+    era: ["江湖大乱的那一年", "镖局被劫的第三个月", "武林大会召开前夜", "朝廷禁武的第五年"],
+    place: ["荒废的驿站", "山间的小酒馆", "断崖上的剑庐", "洛阳城的赌坊", "漕运码头", "雪夜的破庙"],
+    rule: ["江湖事江湖了，官不管", "出手便要见血", "拜师要立生死状", "说出的话便是契约"],
+    society: ["门派林立，各守地盘", "镖局与官府相互利用", "帮会控制漕运", "散人自成一路"],
+    role: ["背着断剑的落魄剑客", "开面馆的寡妇，刀极快", "镖局里最年轻的镖师", "替人送信的独行客", "被逐出师门的刀客", "赌坊里当荷官的姑娘"],
+    past: ["曾在一夜之间灭了一个门派", "背上有一道替人挡的刀伤", "曾把恩人推进江里", "全家死于一场镖劫"],
+    goal: ["找到当年的杀父仇人", "把这趟镖送到洛阳", "把断剑还给它的主人", "替死去的兄弟讨个说法"],
+    secret: ["主角是当年灭门案唯一活口", "那位恩人其实是仇人", "主角的师父还活着，就在对面", "这趟镖里押的是主角自己"],
+    tone: ["热血江湖", "江湖快意", "冷兵器写实", "老派的浪漫"],
+    twist: ["主角追杀的仇人，一直在替他挡刀", "那把断剑是主角自己折断的", "整座江湖在等主角说一句话"]
+  },
+  urban: {
+    era: ["梅雨季的第三个星期", "公司裁员后的第二个月", "老城区改造动工前", "深夜电台停播那晚"],
+    place: ["写字楼十七层", "便利店后巷", "地铁末班车", "出租屋的走廊", "天台", "24 小时澡堂"],
+    rule: ["每个加班的人都会少一段记忆", "这座城的电梯只在单数层停", "深夜便利店只卖一种东西", "手机里会多出没发过的消息"],
+    society: ["房东与中介说了算", "公司文化吞掉一切", "外卖骑手自成网络", "老街坊彼此照应"],
+    role: ["连续加班的文案", "跑单的外卖骑手", "便利店夜班店员", "刚被裁的产品经理", "代驾司机", "开锁师傅"],
+    past: ["三年前在这座城丢了一个人", "欠了一笔还不完的钱", "被公司背过锅", "曾经离梦想只差一步"],
+    goal: ["攒够钱回老家", "找到那个突然消失的人", "保住这间要拆的店", "把一笔账算清楚"],
+    secret: ["主角的记忆里有一段不属于自己", "这栋楼的住户名单上没有主角", "主角每天醒来都在同一天", "有人在替主角生活"],
+    tone: ["都市孤独", "市井烟火", "冷面幽默", "明亮的绝望"],
+    twist: ["主角的手机里有明天的聊天记录", "整栋楼的人都在等主角离职", "主角的工位上一任主人从没离开"]
+  },
+  fantasy: {
+    era: ["神明退场后的第一个世纪", "龙灾之后的第十年", "精灵与人类的休战期", "魔法枯竭的第三年"],
+    place: ["浮空的群岛", "被诅咒的森林", "巨兽背负的城", "地下的矮人城邦", "雪原上的神殿", "龙的墓场"],
+    rule: ["许愿必须付出等价的痛", "名字会带来力量也会带来追踪", "契约一旦签下无法反悔", "魔法以寿命为代价"],
+    society: ["教会掌权，异端审判", "各族分治，联姻定生死", "佣兵团自治", "王庭名存实亡"],
+    role: ["被逐出教会的抄经人", "龙灾后幸存的佣兵", "替人写契约的公证人", "会看星象的流浪者", "守护墓场的守墓人", "贩卖护身符的商人"],
+    past: ["曾经是神殿的祭品", "背上有一道龙的抓痕", "签过一份毁掉家乡的契约", "在雪原上独自活了三年"],
+    goal: ["把一枚戒指送回神殿", "找到能解除诅咒的人", "让龙族与人类停战", "在魔法枯竭前学会一个咒语"],
+    secret: ["主角身上流着龙的血", "那个神其实是主角的亲人", "诅咒是主角自己下的", "这座城是建在龙背上的"],
+    tone: ["古典哀婉", "宗教式肃穆", "废墟浪漫", "苍凉辽阔"],
+    twist: ["主角许的每个愿都会成真，代价由别人付", "神谕里提到的救世主就是主角的仇人", "这片森林记得每一个进来的人"]
+  },
+  wasteland: {
+    era: ["大灾变后的第七年", "核冬天结束的第三年", "第一场雨落下的那天", "避难所开启的第十年"],
+    place: ["废弃加油站", "半沉的货轮", "地下避难所", "沙暴中的信号塔", "变异森林边缘", "旧城废墟"],
+    rule: ["水源决定一切", "夜里不能开灯", "辐射区会改变记忆", "换东西比抢东西活得久"],
+    society: ["车队联盟，靠契约运转", "军阀割据，村落自治", "避难所由工程师管理", "拾荒者各自为政"],
+    role: ["开着改装巴士送药的信使", "替人修发电机的技工", "收尸队里最年轻的一个", "会辨认变异植物的老人", "车队里的狙击手", "替人写遗书的记录员"],
+    past: ["从隔离区里逃出来", "亲手埋了自己的车队", "在辐射区里待过三天", "卖掉过最后一瓶水"],
+    goal: ["把妹妹从隔离区接出来", "把一批药送进封锁区", "找到传说中还有干净的井", "在沙暴来之前修好信号塔"],
+    secret: ["主角已经被辐射改变，只是还没发作", "妹妹其实早就死了", "那座避难所是主角自己锁上的", "这片废墟是主角的家乡"],
+    tone: ["荒原疏离", "边地荒寒", "苍凉辽阔", "明亮的残忍"],
+    twist: ["主角送的药，是给自己准备的", "信号塔收到的信号来自十年前", "这片废土其实是主角的记忆"]
+  }
+};
+
+/* 补充各倾向的基调与转折，保证下拉候选够丰富 */
+const PACK_EXTRA = {
+  scifi: {
+    tone: ["赛博抒情", "冷铁与月光", "机械般的冷静"],
+    twist: [
+      "主角上传的记忆正在被别人使用",
+      "这艘船的航行日志比现实早三天",
+      "主角的义体里有一段别人的童年",
+      "地球早就没有回音了，指令是伪造的",
+      "船上所有时钟都由一个死人的心跳驱动"
+    ]
+  },
+  xianxia: {
+    tone: ["江湖快意", "苍凉辽阔", "诗化暴力"],
+    twist: [
+      "主角的元婴里住着另一个人",
+      "宗门大阵的阵眼是历代弟子的名字",
+      "飞升之后没有人回来过，因为那边是空的",
+      "主角的剑一响，就会有人死",
+      "那位老祖等了三百年，只为等主角说一句认输"
+    ]
+  },
+  mystery: {
+    tone: ["旧报纸质感", "侦探冷静", "潮湿的宿命感"],
+    twist: [
+      "所有证人描述的凶手都长得一样，像主角",
+      "案发现场的钟走快了十一分钟",
+      "死者口袋里有一张主角的照片",
+      "报案电话是从空号打来的",
+      "主角桌上的卷宗每天都在变薄"
+    ]
+  },
+  horror: {
+    tone: ["暖色的恐怖", "失语的温柔", "缓慢的惊悚"],
+    twist: [
+      "主角的影子在墙上替他呼吸",
+      "这栋楼每户人家的钟都指向同一刻",
+      "村里的孩子都记得主角小时候的样子",
+      "镜子里的房间比现实多一扇门",
+      "主角的脚步声总比别人快半步"
+    ]
+  },
+  wuxia: {
+    tone: ["冷兵器写实", "江湖快意", "少年热血"],
+    twist: [
+      "那把断剑的主人还活着，就藏在镖队里",
+      "主角的仇人每年都替他挡一次灾",
+      "整个门派在等主角回来认罪",
+      "主角的师父没有死，只是改了名字",
+      "那趟镖押的是主角的牌位"
+    ]
+  },
+  urban: {
+    tone: ["市井暖意", "疲惫的英雄主义", "低烧的清醒"],
+    twist: [
+      "主角的工牌上写着别人的名字",
+      "这栋楼只有主角一个人需要打卡",
+      "外卖订单的备注全是给主角的留言",
+      "主角的手机每天自动回复消息",
+      "电梯里多出的那一层，门牌是主角家"
+    ]
+  },
+  fantasy: {
+    tone: ["宗教式庄严", "苍凉辽阔", "废墟浪漫"],
+    twist: [
+      "神像的脸每天都在变成主角的样子",
+      "这条龙认识主角的前世",
+      "诅咒的解药是主角的记忆",
+      "神殿地下的名字墙上有主角的名字",
+      "这片海的潮汐跟着主角的心跳"
+    ]
+  },
+  wasteland: {
+    tone: ["边地荒寒", "荒原疏离", "明亮的残忍"],
+    twist: [
+      "避难所的门从里面锁着，锁孔是主角的指纹",
+      "沙暴里有人在喊主角的名字",
+      "辐射区的植物长成主角的样子",
+      "车队的路线图是主角小时候画的",
+      "信号塔收到的广播用的是主角的声音"
+    ]
+  }
+};
+for (const k in PACK_EXTRA) {
+  if (GENRE_PACKS[k]) {
+    GENRE_PACKS[k].tone.push(...PACK_EXTRA[k].tone);
+    GENRE_PACKS[k].twist.push(...PACK_EXTRA[k].twist);
+  }
+}
+
+function currentPack() {
+  const k = S.tendency;
+  return (k && k !== "none" && GENRE_PACKS[k]) ? GENRE_PACKS[k] : null;
+}
+function composeWorld() {
+  const pk = currentPack();
+  const W = pk ? { era: pk.era, place: pk.place, rule: pk.rule, society: pk.society } : WORLD_PARTS;
+  const e = pick(W.era), p = pick(W.place), r = pick(W.rule), s = pick(W.society);
+  return `${e}，${p}。这里${r}；${s}。`;
+}
+function composeHero() {
+  const pk = currentPack();
+  const H = pk ? { role: pk.role, past: pk.past, goal: pk.goal, secret: pk.secret } : HERO_PARTS;
+  const r = pick(H.role), pa = pick(H.past), g = pick(H.goal), se = pick(H.secret);
+  return `${r}，${pa}。眼下最想做的是：${g}。但${se}。`;
+}
+function tonePool() { const pk = currentPack(); return pk ? pk.tone : TONES; }
+function twistPool() {
+  const pk = currentPack();
+  const fixed = pk ? pk.twist : TWISTS;
+  return { fixed, extra: pk ? [] : [composeTwist] };
+}
+function pickTwist() {
+  const pk = currentPack();
+  if (pk) return pick(pk.twist);
+  return Math.random() < 0.5 ? pick(TWISTS) : composeTwist();
+}
+function poolStats() {
+  const pk = currentPack();
+  const W = pk ? { era: pk.era, place: pk.place, rule: pk.rule, society: pk.society } : WORLD_PARTS;
+  const H = pk ? { role: pk.role, past: pk.past, goal: pk.goal, secret: pk.secret } : HERO_PARTS;
+  const w = W.era.length * W.place.length * W.rule.length * W.society.length;
+  const h = H.role.length * H.past.length * H.goal.length * H.secret.length;
+  const twistCount = pk
+    ? pk.twist.length
+    : TWISTS.length + TWIST_PARTS.subj.length * TWIST_PARTS.when.length * TWIST_PARTS.act.length;
+  const toneCount = pk ? pk.tone.length : TONES.length;
+  const total = w * h * toneCount * twistCount;
+  return { w, h, total, twistCount, toneCount };
+}
+
+const PREMISES = [
+  "我在雨夜捡到一把会说话的伞。",
+  "末世第七年，我开着一辆改装巴士替人送药，妹妹还在北方的隔离区。",
+  "一个只会修收音机的少年，某天收到了来自二十年后的求救信号。",
+  "我是殡仪馆的化妆师，今天送来的尸体，是我昨天才见过的人。",
+  "全镇的人都在假装不认识我，除了一个从没见过的女孩。",
+  "我继承了一家快倒闭的侦探所，第一单委托是调查我自己的死因。",
+  "阁楼里的旧镜子每天显示我第二天的样子。",
+  "我是这条街最后一个还在营业的护工，客户们都不是活人。",
+  "母亲留下的老房子，每过午夜就会多出一个房间。",
+  "我在雪山救了一个人，他说他是来杀我的。"
+];
+
+const STYLE_TEXT = {
+  standard: "自然的中文叙事，具体、有画面感，避免形容词堆砌",
+  grim: "冷峻写实，短句为主，克制情绪，注重细节与物理逻辑",
+  noir: "黑色幽默，自嘲式旁白，荒诞与残酷并存，偶尔打破第四面墙",
+  literary: "文艺细腻，重视感官、隐喻与心理流动，句子可以稍长",
+  horror: "恐怖悬疑，靠未知与压抑营造恐惧，不直白描写血腥",
+  wuxia: "武侠评书腔，节奏明快，招式与江湖规矩描写具体"
+};
+
+/* ================= 全局状态 ================= */
+const S = {
+  mode: "premise", premise: "", tendency: "none", tags: [], weights: {}, customPacks: {}, world: "", hero: "", tone: "", twist: "",
+  customText: "", customOpen: "",
+  difficulty: "normal", style: "standard",
+  title: "", chapter: 1, chapterTitle: "",
+  turn: 0, totalTurns: 0,
+  state: { hp: 100, sanity: 100, gold: 10, items: [], flags: [], relations: {}, location: "", day: 1 },
+  summary: "", facts: [],
+  history: [],         // [{role, content}] 只保留最近若干回合
+  choices: [],
+  ending: false,
+  busy: false,
+  snapshot: null,
+  compacting: false
+};
+
+const $ = (id) => document.getElementById(id);
+const storyEl = $("story");
+
+/* ================= 设置：本地 / 云端 / 联网 ================= */
+const SETTINGS_KEY = "storysim_settings";
+const DEFAULT_SETTINGS = {
+  provider: "ollama",
+  cloud: { base: "https://api.deepseek.com/v1", key: "", model: "deepseek-flash" },
+  web: false
+};
+function loadSettings() {
+  // 旧模型名迁移（deepseek-chat 已于 2026-07 停用）
+  const migrate = (m) => (m === "deepseek-chat" || m === "deepseek-reasoner" || m === "deepseek-v4-flash") ? "deepseek-flash" : m;
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    const cloud = Object.assign({}, DEFAULT_SETTINGS.cloud, raw.cloud || {});
+    cloud.model = migrate(cloud.model);
+    return {
+      provider: raw.provider === "cloud" ? "cloud" : "ollama",
+      cloud: cloud,
+      web: !!raw.web
+    };
+  } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
+}
+function persistSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S.settings)); }
+S.settings = loadSettings();
+
+/* ================= 工具 ================= */
+function toast(msg, ms = 2400) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("show"), ms);
+}
+async function api(path, body) {
+  const res = await fetch("/ollama" + path, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data; try { data = JSON.parse(txt); } catch { throw new Error("返回非 JSON：" + txt.slice(0, 160)); }
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+function extractObjects(s) {
+  const out = [];
+  let depth = 0, start = -1, inStr = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (c === "\\") esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === "{") { if (depth === 0) start = i; depth++; }
+    else if (c === "}") {
+      depth--;
+      if (depth === 0 && start >= 0) { out.push(s.slice(start, i + 1)); start = -1; }
+    }
+  }
+  return out;
+}
+
+function parseLoose(text) {
+  if (!text) throw new Error("空响应");
+  const s = String(text).trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const objs = extractObjects(s);
+  if (!objs.length) {
+    const sal0 = salvageNarrative(s);
+    if (sal0) return sal0;
+    throw new Error("没有 JSON（模型输出被截断）");
+  }
+  // 从最后一个对象往前试：模型有时会输出"原始版 + 修正版"，取最后的
+  for (let i = objs.length - 1; i >= 0; i--) {
+    try { return JSON.parse(objs[i]); } catch { }
+    try { return JSON.parse(objs[i].replace(/,\s*([}\]])/g, "$1")); } catch { }
+  }
+  // 兜底：JSON 被截断时，硬抠出 narrative 字段
+  const sal = salvageNarrative(s);
+  if (sal) return sal;
+  throw new Error("JSON 解析失败（模型输出被截断或格式错误）");
+}
+
+function salvageNarrative(s) {
+  const unesc = (t) => {
+    try { return JSON.parse('"' + t + '"'); }
+    catch { return t.replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\"); }
+  };
+  const m = s.match(/"narrative"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (m) {
+    return { narrative: unesc(m[1]), choices: [], state_delta: {}, chapter_end: false, ending: false, __salvaged: true };
+  }
+  // 连结尾引号都没有（彻底截断）：把 narrative 后面剩下的字全部取出来
+  const k = s.indexOf('"narrative"');
+  if (k >= 0) {
+    const q = s.indexOf('"', s.indexOf(":", k) + 1);
+    if (q > 0) {
+      const rest = unesc(s.slice(q + 1)).trim();
+      if (rest.length >= 30) {
+        return { narrative: rest, choices: [], state_delta: {}, chapter_end: false, ending: false, __salvaged: true };
+      }
+    }
+  }
+  return null;
+}
+/* 模型可能把数组写成对象/字符串，统一转成数组 */
+function toArr(v) {
+  if (Array.isArray(v)) return v;
+  if (v === null || v === undefined) return [];
+  if (typeof v === "object") return Object.keys(v);      // {"刀":1} → ["刀"]
+  if (typeof v === "string") return v.trim() ? [v.trim()] : [];
+  return [v];
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+/* ================= 提示词 ================= */
+function systemPrompt() {
+  const diff = {
+    easy: "难度：宽容。伤害更小（取区间下限）。生命或理智归零时，本章第一次会以「重伤/崩溃边缘」保住性命（数值回到 10），同一章第二次归零才是真结局。",
+    normal: "难度：标准。伤害正常。生命或理智归零 = 真结局（死亡或彻底疯狂），但归零前必须有 1-2 回合的明确危机预警。",
+    hardcore: "难度：硬核。伤害更大（取区间上限），危险选项代价重，归零即结局，且预警更短。"
+  }[S.difficulty];
+
+  return `你是《无尽故事》的叙事引擎，负责一部可以连载几百回合的长篇互动小说。
+文风要求：${STYLE_TEXT[S.style] || STYLE_TEXT.standard}。
+${diff}
+
+【输出】只能输出一个严格 JSON 对象，不要 Markdown、不要解释：
+{
+ "narrative": "本回合剧情 200-350 字，承接上文与玩家选择",
+ "choices": [
+   {"text":"12字内、动词开头","risk":"低|中|高","hint":"一句话暗示后果"},
+   {"text":"…","risk":"…","hint":"…"},
+   {"text":"…","risk":"…","hint":"…"}
+ ],
+ "state_delta": {"hp":0,"sanity":0,"gold":0,"items_add":[],"items_remove":[],"flags_add":[],"relations":{},"location":"","day":0},
+ "chapter_end": false,
+ "ending": false,
+ "memory": {"line":"本回合一句话要点（20字内）","facts":["值得长期记住的事实或伏笔，最多2条"]}
+}
+
+【铁律】
+1. 故事可以很长，但死亡是真实存在的：当 hp 或 sanity 降到 0 时，必须把 ending 设为 true，narrative 写成完整的结局（收束情绪、交代余味），choices 给空数组 []。不要为了"继续"而强行复活。
+2. 但死亡不能廉价：普通回合伤害克制在 hp/sanity -5~15；只有玩家选「高」风险并失败时才 -20~35。不要让玩家在 3-5 回合内突然死亡。
+3. 危机必须预警：hp 或 sanity 低于 30 时，narrative 必须有明确的身体/心理信号（心跳、视线发黑、耳鸣、手抖、幻觉），并让至少一个选项是"脱离危险"的。
+4. 「低」风险选项不应致命；「高」风险选项可以重伤甚至死亡，但要在 hint 里提示。
+5. 三个选项必须风格不同：稳妥 / 冒险 / 诡异（或 智取 / 暴力 / 交涉），不要同质化。
+6. 必须严格承接【长期记忆】【关键事实】与最近剧情：不得与已发生的事实矛盾，不得重复已写过的桥段和意象。
+7. chapter_end=true 表示"这一幕收束"（约每 10-15 回合一次）：narrative 要收尾并埋下下一幕引子，之后剧情可跳跃时间/地点。
+8. 人物、地名要有名字且保持一致；新角色出现时记住他的名字与特征。
+9. 只有 hp/sanity 归零、或玩家明确要求结束时，ending 才为 true。
+10. narrative 必须是纯故事正文：不要出现 narrative、JSON 键名、《》包裹、引号包裹、以及"已修正/修正后/重写/以下是"等元叙述；不要解释规则，不要自我评价。`;
+}
+
+function memBlock() {
+  if (!S.summary && !S.facts.length) return "【长期记忆】（故事刚开始，暂无）";
+  return "【长期记忆】\n" + (S.summary || "（暂无）") +
+    (S.facts.length ? "\n【关键事实】\n" + S.facts.map((f, i) => (i + 1) + ". " + f).join("\n") : "");
+}
+
+function stateLine() {
+  const s = S.state;
+  const rel = Object.entries(s.relations || {}).map(([k, v]) => k + (typeof v === "number" ? " " + (v > 0 ? "+" : "") + v : " " + v)).join("，");
+  const danger = (s.hp <= 30 || s.sanity <= 30)
+    ? "\n【危险】生命/理智已接近极限：本回合必须出现明确的身体或心理危机信号，并且至少有一个「脱离危险」的选项。若归零请写结局。"
+    : "";
+  return `【当前状态】生命 ${s.hp}/100｜理智 ${s.sanity}/100｜金钱 ${s.gold}｜地点：${s.location || "未知"}｜第 ${s.day} 天｜物品：${s.items.length ? s.items.join("、") : "无"}｜标记：${s.flags.length ? s.flags.slice(-8).join("、") : "无"}${rel ? "｜关系：" + rel : ""}｜第 ${S.chapter} 章｜回合 ${S.turn}${danger}`;
+}
+
+function openingPrompt(webBlock) {
+  let brief;
+  if (S.mode === "premise") {
+    brief = `【用户给的点子（可能只有一句话，请自行补全）】\n${S.premise.trim()}\n\n` +
+      "请先在心里补全：世界规则、主角身份与动机、当前处境、核心矛盾、基调。不要把这些设定复述出来，直接写进故事里。";
+  } else if (S.mode === "custom") {
+    brief = S.customText.trim();
+    if (S.customOpen.trim()) brief += "\n\n【指定开场】" + S.customOpen.trim();
+  } else {
+    brief = `世界：${S.world}\n主角：${S.hero}\n基调：${S.tone}\n必须包含的转折元素：${S.twist}` +
+      (S.tags && S.tags.length ? `\n【类型与标签】${S.tags.join(" × ")}：把这些要素自然融进世界观、人物动机与氛围，不要生硬点名或罗列。` : "");
+  }
+  return `${stateLine()}
+
+【设定】
+${brief}${webBlock || ""}
+
+【任务】开始这个故事的第 1 章。
+- 起一个标题（title 字段）
+- narrative 写开场 300-400 字：用具体场景开头，交代主角处境与一个迫在眉睫的问题，结尾抛出抉择点
+- choices 给 3 个真正不同的选项（风险分布要有低/中/高）
+- state_delta 给合理的初始数值（hp/sanity 都是 100），可以给 1-2 件随身物品，location 填所在地点，day 从 1 开始
+- chapter_end 设为 false，ending 设为 false`;
+}
+
+function turnPrompt(action, webBlock) {
+  return `${memBlock()}
+
+${stateLine()}
+
+【玩家行动】${action}${webBlock || ""}
+
+请输出下一回合 JSON。narrative 写该行动的直接后果（200-350 字），choices 给接下来的 3 个选项，state_delta 反映代价与收获。`;
+}
+
+function chapterPrompt(reason, webBlock) {
+  return `${memBlock()}
+
+${stateLine()}
+
+【任务】${reason}${webBlock || ""}
+- 用一段过渡（时间跳跃、地点转移或局势翻转）收束当前这一幕
+- narrative 200-300 字，chapter_end 设为 true
+- 给出 3 个新方向的选择
+- 如果合适，state_delta 里更新 location 和 day`;
+}
+
+/* ================= 模型调用 ================= */
+async function ask(messages, opts = {}) {
+  const temperature = parseFloat($("temp").value) || 0.95;
+  const num_ctx = parseInt($("ctx").value, 10) || 32768;
+  const predict = opts.predict || 1100;
+  const t0 = performance.now();
+  let text = "";
+  let tokens = 0;
+
+  if (S.settings.provider === "cloud") {
+    // ---------- 云端：OpenAI 兼容 /chat/completions ----------
+    const c = S.settings.cloud;
+    if (!c.base || !c.key || !c.model) throw new Error("云端配置不完整（Base URL / API Key / 模型名）");
+    const base = c.base.replace(/\/+$/, "");
+    const reqBody = JSON.stringify({
+      model: c.model,
+      messages,
+      temperature,
+      max_tokens: predict,
+      response_format: { type: "json_object" }
+    });
+    // 手机上直接用文件打开（file://）时没有本地服务器，直接调云端
+    // 注意：手机浏览器禁止 file:// 页面发起网络请求，所以这条路在手机上基本走不通
+    let res;
+    if (location.protocol === "file:") {
+      try {
+        res = await fetch(base + "/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.key },
+          body: reqBody
+        });
+      } catch (e) {
+        throw new Error("手机用文件方式打开时，浏览器会拦截所有网络请求（Failed to fetch）。" +
+          "请改用：① 电脑上运行「启动游戏-手机.bat」后用局域网地址打开 " +
+          "② USB 执行 adb reverse tcp:8765 tcp:8765 后用 http://127.0.0.1:8765 打开 " +
+          "③ 把页面放到网页托管（GitHub Pages / Vercel）后用 https 地址打开");
+      }
+    } else {
+      res = await fetch("/proxy", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Target": base + "/chat/completions",
+              "X-Auth": "Bearer " + c.key
+          },
+          body: reqBody
+        });
+    }
+    const raw = await res.text();
+    let data;
+    try { data = JSON.parse(raw); } catch { throw new Error("云端返回非 JSON：" + raw.slice(0, 160)); }
+    if (!res.ok) throw new Error(data?.error?.message || data?.error || ("HTTP " + res.status));
+    text = data?.choices?.[0]?.message?.content || "";
+    tokens = data?.usage?.completion_tokens || 0;
+    if (!text.trim()) throw new Error("云端返回空内容");
+  } else {
+    // ---------- 本地：Ollama ----------
+    if (location.protocol === "file:") {
+      throw new Error("手机用文件方式打开时连不上电脑的 Ollama。请改用云端 API（⚙ 里填 Key），或在电脑上开服务器后用局域网地址打开");
+    }
+    const model = $("model").value;
+    if (!model) throw new Error("没有可用模型");
+    const payload = {
+      model, messages, stream: false, format: "json", think: false,
+      options: { temperature, num_ctx, num_predict: predict, top_p: 0.95, repeat_penalty: 1.08 }
+    };
+    let data;
+    try {
+      data = await api("/api/chat", payload);
+    } catch (e) {
+      if (/think/i.test(String(e.message))) {   // 旧版 Ollama 不认 think
+        delete payload.think;
+        data = await api("/api/chat", payload);
+      } else { throw e; }
+    }
+    text = data?.message?.content || "";
+    if (!text.trim() && data?.message?.thinking) text = data.message.thinking;  // 思考型模型兜底
+    tokens = data?.eval_count || 0;
+  }
+
+  const out = parseLoose(text);
+  out.__sec = ((performance.now() - t0) / 1000).toFixed(1);
+  out.__tokens = tokens;
+  return out;
+}
+
+/* 联网检索：返回可直接拼进提示词的资料块 */
+async function webContext(query) {
+  if (!S.settings.web) return "";
+  const q = String(query || "").replace(/\s+/g, " ").trim().slice(0, 70);
+  if (!q) return "";
+  try {
+    const res = await fetch("/search?q=" + encodeURIComponent(q) + "&n=4");
+    const j = await res.json();
+    if (!j.results || !j.results.length) return "";
+    const lines = j.results.map((x, i) => `${i + 1}. ${x.title}\n   ${x.snippet}`).join("\n");
+    S.lastSearch = { query: q, engine: j.engine, count: j.results.length };
+    return `\n\n【联网资料（来自${j.engine}，供你参考真实细节；不要照抄，也不要与已发生的剧情冲突）】\n${lines}`;
+  } catch (e) {
+    S.lastSearch = null;
+    return "";
+  }
+}
+
+/* 清洗模型写进正文里的元叙述 / 键名 / 包裹符号 */
+function cleanNarrative(s) {
+  if (typeof s !== "string") return "";
+  let t = s.trim();
+
+  // 1) 如果模型写了"已修正/修正后/重写"之类的自我说明，只保留最后一次修正后的正文
+  const marks = ["已修正为合理描述：", "已修正为合理描述:", "已修正：", "已修正:", "修正后：", "修正后:",
+    "修改后：", "修改后:", "重写后：", "重写后:", "更好的版本：", "更好的版本:"];
+  for (const mk of marks) {
+    const i = t.lastIndexOf(mk);
+    if (i >= 0) t = t.slice(i + mk.length).trim();
+  }
+
+  // 2) 去掉《narrative: “…”》这类包裹
+  t = t.replace(/^《\s*(narrative|故事|剧情)\s*[:：]\s*/i, "");
+  t = t.replace(/^《\s*/, "").replace(/\s*》\s*$/, "");
+
+  // 3) 去掉开头的键名
+  t = t.replace(/^\s*(narrative|故事正文|剧情正文|正文)\s*[:：]\s*/i, "");
+
+  // 4) 只有首尾引号成对时才去掉
+  if (/^[“"「『]/.test(t) && /[”"」』]$/.test(t)) t = t.slice(1, -1).trim();
+
+  // 5) 去掉残留的 JSON 外壳（{"narrative": "..."}）和结尾逗号
+  t = t.replace(/^\{\s*["“]?(narrative|故事|剧情)["”]?\s*[:：]\s*/i, "");
+  t = t.replace(/^\{\s*/, "");
+  t = t.replace(/\s*\}\s*$/, "");
+  t = t.replace(/^["“「『]+/, "").replace(/["”」』]+\s*$/, "");
+  t = t.replace(/[,，]\s*$/, "").trim();
+
+  return t;
+}
+
+function normalizeTurn(r) {
+  if (!r || typeof r !== "object") r = {};
+  r.narrative = cleanNarrative(r.narrative);
+  if (!Array.isArray(r.choices)) r.choices = [];
+  r.choices = r.choices.map(c => {
+    if (!c || typeof c !== "object") return c;
+    return { ...c, text: String(c.text || "").replace(/^[《“"「]|[》”"」]$/g, "").trim(), hint: String(c.hint || "").trim() };
+  }).filter(c => c && c.text).slice(0, 3);
+  if (r.choices.length < 2) {
+    r.choices = [
+      { text: "继续观察四周", risk: "低", hint: "先弄清处境" },
+      { text: "换个方向前进", risk: "中", hint: "也许会绕开正面危险" },
+      { text: "主动出手", risk: "高", hint: "孤注一掷" }
+    ];
+  }
+  if (typeof r.chapter_end !== "boolean") r.chapter_end = false;
+  if (typeof r.ending !== "boolean") r.ending = false;
+  if (!r.state_delta || typeof r.state_delta !== "object") r.state_delta = {};
+  return r;
+}
+
+const FIX_MSG = "上一次输出无法使用（可能被截断或不是完整 JSON）。请重新输出完整 JSON：必须包含 narrative（200-300 字）、choices（3 个，每个含 text/risk/hint）、state_delta（对象）、chapter_end（布尔）、ending（布尔）、memory（对象，含 line 与 facts）。narrative 只写故事正文，不要写“已修正”“narrative:”这类说明，也不要重复上一段。";
+
+async function askTurn(messages, opts) {
+  let msgs = messages.slice();
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = normalizeTurn(await ask(msgs, opts));
+      const ok = r.narrative.length >= 60 && r.choices.length >= 2;
+      if (ok) return r;
+      if (attempt === 2) return r;            // 最后一次：不完美也接受（已兜底选项）
+      msgs = [...msgs, { role: "user", content: FIX_MSG }];
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 2) break;
+      msgs = [...msgs, { role: "user", content: FIX_MSG }];
+    }
+  }
+  throw lastErr || new Error("模型多次返回无效内容");
+}
+
+/* ================= 渲染 ================= */
+function addChapterLabel(text, sub) {
+  const d = document.createElement("div");
+  d.className = "chapter";
+  d.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : "");
+  storyEl.appendChild(d);
+}
+function addAction(text) {
+  const d = document.createElement("div");
+  d.className = "action"; d.textContent = text;
+  storyEl.appendChild(d);
+}
+function buildNarrParts(text) {
+  const segs = parseDialogue(text);
+  const parts = [];
+  let pos = 0;
+  segs.forEach((seg, i) => {
+    const idx = text.indexOf(seg.text, pos);
+    if (idx < 0) return;
+    if (idx > pos) parts.push({ text: text.slice(pos, idx), seg: -1 });
+    parts.push({ text: seg.text, seg: i, speaker: seg.speaker });
+    pos = idx + seg.text.length;
+  });
+  if (pos < text.length) parts.push({ text: text.slice(pos), seg: -1 });
+  S.narrSegs = segs;
+  return parts;
+}
+
+function renderNarrParts(el, parts, limit) {
+  const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<em>$1</em>");
+  let out = "", used = 0;
+  for (const p of parts) {
+    if (limit !== undefined && used >= limit) break;
+    const chunk = limit === undefined ? p.text : p.text.slice(0, limit - used);
+    if (p.seg >= 0) out += `<span class="seg" data-i="${p.seg}">${fmt(chunk)}</span>`;
+    else out += fmt(chunk);
+    used += p.text.length;
+  }
+  el.innerHTML = out;
+}
+
+function clearSpeaking() {
+  document.querySelectorAll(".seg.speaking").forEach(e => e.classList.remove("speaking"));
+}
+
+function addNarrative(text, instant) {
+  S.lastNarrative = text;
+  const d = document.createElement("div");
+  d.className = "narr";
+  storyEl.appendChild(d);
+  S.lastNarrEl = d;
+
+  const parts = buildNarrParts(text);
+  if (instant) {
+    renderNarrParts(d, parts);
+    return Promise.resolve();
+  }
+  setTimeout(() => speakNarrative(text, d), 150);
+
+  let i = 0;
+  const step = Math.max(1, Math.floor(text.length / 240));
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      i += step;
+      renderNarrParts(d, parts, i);
+      storyEl.scrollTop = storyEl.scrollHeight;
+      if (i >= text.length) {
+        clearInterval(timer);
+        renderNarrParts(d, parts);
+        resolve();
+      }
+    }, 16);
+  });
+}
+
+function addMeta(r) {
+  if (!r) return;
+  const d = document.createElement("div");
+  d.className = "meta";
+  d.textContent = `${r.__sec || "?"}s · ${r.__tokens || "?"} tokens`;
+  storyEl.appendChild(d);
+}
+function renderChoices() {
+  const box = $("choices"); box.innerHTML = "";
+  if (S.ending) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.marginTop = "6px";
+    const cause = S.state.hp <= 0 ? "生命耗尽" : S.state.sanity <= 0 ? "理智崩溃" : "故事落幕";
+    card.innerHTML = `<h3 style="color:#d1685c">结局 · ${esc(cause)}</h3>
+      <div class="kv"><span>故事</span><span>${esc(S.title || "无名")}</span></div>
+      <div class="kv"><span>章节 / 回合</span><span>第 ${S.chapter} 章 · 共 ${S.turn} 回合</span></div>
+      <div class="kv"><span>结局类型</span><span>${S.state.hp <= 0 ? "死亡" : S.state.sanity <= 0 ? "疯狂" : "终章"}</span></div>`;
+    box.appendChild(card);
+
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.marginTop = "8px";
+
+    const again = document.createElement("button");
+    again.className = "primary"; again.textContent = "开始新的故事";
+    again.style.flex = "1"; again.onclick = openOverlay;
+
+    const back = document.createElement("button");
+    back.textContent = "← 回到上一回合（撤销结局）";
+    back.onclick = undo;
+
+    row.appendChild(again); row.appendChild(back);
+    box.appendChild(row);
+    return;
+  }
+  S.choices.forEach((c, i) => {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.innerHTML = `<span class="k">${i + 1}</span>
+      <span class="t">${esc(c.text)}<span class="hint">${esc(c.hint || "")}</span></span>
+      <span class="risk risk-${esc(c.risk || "中")}">${esc(c.risk || "中")}</span>`;
+    btn.onclick = () => takeAction(c.text, c);
+    box.appendChild(btn);
+  });
+}
+function renderState() {
+  const s = S.state;
+  $("vHp").textContent = s.hp; $("vSan").textContent = s.sanity; $("vGold").textContent = s.gold;
+  $("barHp").style.width = clamp(s.hp, 0, 100) + "%";
+  $("barSan").style.width = clamp(s.sanity, 0, 100) + "%";
+  $("vDay").textContent = "第 " + (s.day || 1) + " 天";
+  $("vLoc").textContent = s.location || "—";
+  $("items").innerHTML = s.items.length ? s.items.map(x => `<span class="chip">${esc(x)}</span>`).join("") : '<span class="muted">空空如也</span>';
+  const flags = [...s.flags];
+  for (const [k, v] of Object.entries(s.relations || {})) flags.push(k + "：" + (typeof v === "number" ? (v > 0 ? "+" : "") + v : v));
+  $("flags").innerHTML = flags.length ? flags.map(x => `<span class="chip">${esc(x)}</span>`).join("") : '<span class="muted">暂无</span>';
+  $("memoryText").textContent = S.summary || "（还没有积累）";
+  $("facts").innerHTML = S.facts.length ? S.facts.map(f => `<span class="chip">${esc(f)}</span>`).join("") : "";
+  $("vChapter").textContent = "第 " + S.chapter + " 章" + (S.chapterTitle ? " · " + S.chapterTitle : "");
+  $("vTurn").textContent = S.turn;
+  $("vTitle").textContent = S.title || "—";
+  $("hdrInfo").textContent = S.title ? `${S.title} · 第${S.chapter}章 · 回合${S.turn}` : "未开始";
+  $("vMode").textContent = S.difficulty === "hardcore" ? "硬核" : "无限连载";
+}
+function memOf(r) {
+  const m = r && r.memory;
+  if (!m) return { line: "", facts: [] };
+  if (typeof m === "string") return { line: m.trim(), facts: [] };
+  if (Array.isArray(m)) return { line: "", facts: m.map(String) };
+  return {
+    line: typeof m.line === "string" ? m.line.trim() : "",
+    facts: Array.isArray(m.facts) ? m.facts.map(String).filter(Boolean) : []
+  };
+}
+
+/* 模型可能用中文键名/别名，统一成标准字段 */
+const DELTA_KEYS = {
+  "生命": "hp", "血量": "hp", "体力": "hp", "hp": "hp", "HP": "hp",
+  "理智": "sanity", "精神": "sanity", "心智": "sanity", "sanity": "sanity",
+  "金钱": "gold", "金币": "gold", "钱": "gold", "gold": "gold",
+  "物品": "items_add", "物品增加": "items_add", "获得物品": "items_add",
+  "移除物品": "items_remove", "失去物品": "items_remove",
+  "标记": "flags_add", "状态": "flags_add", "旗标": "flags_add",
+  "地点": "location", "位置": "location", "所在地": "location",
+  "天数": "day", "天数变化": "day", "day": "day",
+  "关系": "relations", "好感": "relations"
+};
+
+function normDelta(d) {
+  if (!d || typeof d !== "object") return {};
+  const out = {};
+  for (const [k, v] of Object.entries(d)) {
+    const key = DELTA_KEYS[k] || k;
+    if (key === "relations" && v && typeof v === "object") {
+      out.relations = Object.assign(out.relations || {}, v);
+    } else if ((key === "items_add" || key === "flags_add" || key === "items_remove") && typeof v === "string") {
+      (out[key] = out[key] || []).push(v);
+    } else {
+      out[key] = v;
+    }
+  }
+  return out;
+}
+
+function applyDelta(d, r) {
+  try { applyDeltaInner(d, r); } catch (e) { console.warn("applyDelta 跳过异常字段:", e.message); }
+}
+function applyDeltaInner(d, r) {
+  if (!d || typeof d !== "object") return;
+  d = normDelta(d);
+  const s = S.state;
+  const mult = S.difficulty === "easy" ? 0.7 : S.difficulty === "hardcore" ? 1.3 : 1;
+  s.hp = clamp(s.hp + Math.round(num(d.hp) * mult), 0, 100);
+  s.sanity = clamp(s.sanity + Math.round(num(d.sanity) * mult), 0, 100);
+  s.gold = Math.max(0, s.gold + num(d.gold));
+  for (const it of toArr(d.items_add)) if (it && !s.items.includes(String(it))) s.items.push(String(it));
+  const rm = toArr(d.items_remove).map(String);
+  if (rm.length) s.items = s.items.filter(x => !rm.includes(x));
+  for (const f of toArr(d.flags_add)) if (f && !s.flags.includes(String(f))) s.flags.push(String(f));
+  if (s.flags.length > 40) s.flags = s.flags.slice(-40);
+  if (d.relations && typeof d.relations === "object") {
+    s.relations = s.relations || {};
+    for (const [k, v] of Object.entries(d.relations)) {
+      if (typeof v === "number" && isFinite(v)) s.relations[k] = num(s.relations[k]) + v;
+      else if (v) { const tag = k + "：" + v; if (!s.flags.includes(tag)) s.flags.push(tag); }
+    }
+  }
+  if (typeof d.location === "string" && d.location.trim()) s.location = d.location.trim();
+  const dayVal = num(d.day);
+  if (dayVal >= 1) {
+    // 模型偶尔给绝对值、偶尔给增量：取"不倒退、不暴跳"的合理解释
+    const cur = s.day || 1;
+    if (dayVal > cur) s.day = Math.min(cur + 3, dayVal);
+  }
+
+  // 记忆：把每回合要点并入摘要与事实（兼容字符串 / 对象 / 数组）
+  const m = memOf(r);
+  if (m.line) {
+    S.summary = (S.summary ? S.summary + " " : "") + m.line;
+    if (S.summary.length > 1200) S.summary = S.summary.slice(-1000);
+  }
+  for (const f of m.facts) {
+    const t = String(f).trim();
+    if (t && !S.facts.includes(t)) S.facts.push(t);
+  }
+  if (S.facts.length > 30) S.facts = S.facts.slice(-30);
+
+  // 记录是否归零（具体怎么处理在 takeAction 里按难度决定）
+  S.dead = (s.hp <= 0 || s.sanity <= 0);
+}
+
+function setBusy(b, label) {
+  S.busy = b;
+  const locked = b || S.ending || !S.history.length;
+  $("freeInput").disabled = locked; $("freeSend").disabled = locked;
+  document.querySelectorAll(".choice").forEach(el => el.disabled = b);
+  if (b) {
+    const d = document.createElement("div");
+    d.className = "thinking"; d.id = "thinking";
+    d.textContent = label || "叙事引擎写下一段";
+    storyEl.appendChild(d); storyEl.scrollTop = storyEl.scrollHeight;
+  } else { document.getElementById("thinking")?.remove(); }
+}
+
+/* ================= 长期记忆压缩 ================= */
+async function compactIfNeeded() {
+  if (S.compacting) return;
+  if (S.history.length <= 16) return;
+  S.compacting = true;
+  $("memState").textContent = "整理中…";
+  try {
+    const old = S.history.slice(0, S.history.length - 8);
+    const keep = S.history.slice(-8);
+    const script = old.map(m => (m.role === "user" ? "【行动】" : "【剧情】") + m.content).join("\n").slice(-8000);
+    const sys = `你是长篇小说的档案员。把旧剧情压缩成可长期引用的记忆。
+只输出 JSON：{"summary":"不超过 300 字的连贯摘要，保留人物、地点、目标、因果与未解决的伏笔","facts":["关键事实或伏笔，最多 12 条，每条不超过 30 字"]}
+要求：合并重复信息；保留专有名词；不要编造未发生的事。`;
+    const usr = `【已有摘要】${S.summary || "（无）"}\n【已有事实】${S.facts.map((f, i) => (i + 1) + ". " + f).join(" ") || "（无）"}\n\n【需要压缩的旧剧情】\n${script}`;
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 700 });
+    if (r.summary) S.summary = String(r.summary).trim();
+    const facts = (r.facts || []).map(x => String(x).trim()).filter(Boolean);
+    if (facts.length) {
+      const merged = [];
+      for (const f of [...S.facts, ...facts]) if (!merged.includes(f)) merged.push(f);
+      S.facts = merged.slice(-30);
+    }
+    S.history = keep;
+    autosave();
+  } catch (e) {
+    // 压缩失败不影响主线
+  } finally {
+    S.compacting = false;
+    $("memState").textContent = "";
+    renderState();
+  }
+}
+
+/* ================= 游戏流程 ================= */
+function snapshot() {
+  S.snapshot = JSON.parse(JSON.stringify({
+    title: S.title, chapter: S.chapter, chapterTitle: S.chapterTitle, turn: S.turn,
+    state: S.state, summary: S.summary, facts: S.facts, history: S.history,
+    choices: S.choices, ending: S.ending
+  }));
+}
+
+async function startGame() {
+  S.mode = document.querySelector(".tab.on").dataset.mode;
+  S.premise = $("premiseText").value;
+  S.customText = $("customText").value;
+  S.customOpen = $("customOpen").value;
+  S.difficulty = $("difficulty").value;
+  S.style = $("style").value;
+
+  if (S.mode === "premise" && !S.premise.trim()) { toast("先写一句话或一个梗概吧"); return; }
+  if (S.mode === "custom" && !S.customText.trim()) { toast("详细设定至少要写一点"); return; }
+  // 预检：通道 / 模型是否可用
+  if (S.settings.provider === "cloud") {
+    const c = S.settings.cloud;
+    if (!c.base || !c.key || !c.model) {
+      toast("云端 API 未配置完整（Base URL / Key / 模型名），请点 ⚙ 填写，或切回本地 Ollama", 7000);
+      openSettings();
+      return;
+    }
+  } else if (!$("model").value) {
+    toast("没有可用的本地模型：请先在 Ollama 里 pull 一个（如 qwen2.5:7b）", 7000);
+    return;
+  }
+  if (S.history.length && !S.ending) {
+    if (!confirm("当前有进行中的故事，开始新故事会覆盖它（建议先点「导出」备份）。继续？")) return;
+  }
+
+  S.title = ""; S.chapter = 1; S.chapterTitle = ""; S.turn = 0; S.totalTurns = 0;
+  S.ending = false; S.choices = []; S.history = []; S.summary = ""; S.facts = [];
+  S.usedRescue = false; S.dead = false;
+  S.state = { hp: 100, sanity: 100, gold: 10, items: [], flags: [], relations: {}, location: "", day: 1 };
+
+  storyEl.innerHTML = "";
+  $("overlay").classList.add("hidden");
+  setBusy(true, "正在构造世界");
+  try {
+    if (S.settings.web) {
+      setBusy(true, "联网检索背景资料");
+      const seed = S.mode === "premise" ? S.premise : S.mode === "custom" ? S.customText : S.world;
+      S.webBlock = await webContext(seed);
+    } else { S.webBlock = ""; }
+    setBusy(true, "正在构造世界");
+    const op = openingPrompt(S.webBlock);
+    const messages = [{ role: "system", content: systemPrompt() }, { role: "user", content: op }];
+    const r = await askTurn(messages, { predict: 1300 });
+    S.title = r.title || (S.mode === "random" ? S.world.slice(0, 12)
+      : S.mode === "premise" ? (S.premise.trim().slice(0, 14) || "无名故事")
+      : "无名故事");
+    S.chapterTitle = "";
+    applyDelta(r.state_delta, r);   // 内部已处理 memory（字符串/对象都兼容）
+    S.history.push({ role: "user", content: op });
+    S.history.push({ role: "assistant", content: r.narrative });
+    S.choices = r.choices || [];
+    S.ending = false;  // 永不因开局结束
+    addChapterLabel("第 1 章 · " + S.title);
+    await addNarrative(r.narrative || "（模型没有返回剧情）");
+    addMeta(r);
+    renderState(); renderChoices(); autosave();
+    if (new URLSearchParams(location.search).get("autoplay") === "1") {
+      setTimeout(() => { const b = document.querySelector(".choice"); if (b) b.click(); }, 1500);
+    }
+  } catch (e) {
+    const msg = String((e && e.message) || e);
+    toast("开局失败：" + msg, 8000);
+    addNarrative("（生成失败：" + msg + "）\n\n排查顺序：\n1) 本地 Ollama 有没有在运行\n2) 顶部选的模型是否真的存在\n3) 如果切了云端，⚙ 里 Base URL / Key / 模型名是否填全");
+  } finally { setBusy(false); }
+}
+
+async function takeAction(text, choice, kind) {
+  if (S.busy || S.ending) return;
+  snapshot();
+  addAction(text);
+  S.turn++; S.totalTurns++;
+  renderState();
+  setBusy(true, "叙事引擎写下一段");
+
+  try {
+    let webBlock = "";
+    if (S.settings.web) {
+      setBusy(true, "联网检索中");
+      webBlock = await webContext(text);
+      S.webBlock = webBlock;
+      setBusy(true, "叙事引擎写下一段");
+    }
+    const hist = S.history.slice(-10);
+    const prompt = turnPrompt(text + (choice ? `（玩家选择的风险：${choice.risk}）` : ""), webBlock);
+    const messages = [{ role: "system", content: systemPrompt() }, ...hist,
+      { role: "user", content: prompt }];
+    const r = await askTurn(messages);
+    applyDelta(r.state_delta, r);
+
+    S.history.push({ role: "user", content: turnPrompt(text) });
+    S.history.push({ role: "assistant", content: r.narrative });
+
+    // 章节推进：模型判定收幕，或每 12 回合强制
+    const forceChapter = S.turn > 0 && S.turn % 12 === 0;
+    if (r.chapter_end || forceChapter) {
+      S.chapter++;
+      S.usedRescue = false;
+      S.chapterTitle = "";
+      S.choices = r.choices || [];
+      await addNarrative(r.narrative || "（没有剧情）");
+      addMeta(r);
+      S.history.push({ role: "user", content: "【系统】上一幕结束，进入第 " + S.chapter + " 章，时间/地点可以跳跃。" });
+      S.history.push({ role: "assistant", content: "（新的一幕开始）" });
+      addChapterLabel("第 " + S.chapter + " 章");
+      // 立刻生成新章开场
+      setBusy(true, "开启第 " + S.chapter + " 章");
+      const np = chapterPrompt("新的一幕开始了：请写第 " + S.chapter + " 章的开场（时间/地点可与上一幕不同），承接长期记忆中的目标与伏笔。");
+      const r2 = await askTurn([{ role: "system", content: systemPrompt() }, ...S.history.slice(-8), { role: "user", content: np }]);
+      applyDelta(r2.state_delta, r2);
+      S.history.push({ role: "user", content: np });
+      S.history.push({ role: "assistant", content: r2.narrative });
+      S.choices = r2.choices || [];
+      await addNarrative(r2.narrative || "（没有剧情）");
+      addMeta(r2);
+    } else {
+      S.choices = r.choices || [];
+      await addNarrative(r.narrative || "（没有剧情）");
+      addMeta(r);
+    }
+
+    // 结局判定：归零即结局；宽容难度本章可救一次
+    const deadNow = S.state.hp <= 0 || S.state.sanity <= 0;
+    if (deadNow && S.difficulty === "easy" && !S.usedRescue) {
+      S.usedRescue = true;
+      S.state.hp = Math.max(10, S.state.hp);
+      S.state.sanity = Math.max(10, S.state.sanity);
+      S.ending = false;
+      const note = document.createElement("div");
+      note.className = "meta";
+      note.style.color = "#e0b464";
+      note.textContent = "（你在鬼门关前被拉了回来：重伤但还活着）";
+      storyEl.appendChild(note);
+    } else {
+      S.ending = !!r.ending || deadNow;
+    }
+
+    // 如果是"数值归零但模型没写结局"，补写一段真正的结局
+    if (S.ending && !r.ending) {
+      setBusy(true, "写下结局");
+      try {
+        const ep = "【任务】主角的生命/理智已经归零。请为这个故事写一个完整结局（250-350 字）：收束主线，交代人物与线索的下场，留下余味。ending 设为 true，choices 设为空数组 []，state_delta 各项为 0。";
+        const re = await askTurn([
+          { role: "system", content: systemPrompt() },
+          ...S.history.slice(-6),
+          { role: "user", content: stateLine() + "\n\n" + ep }
+        ]);
+        await addNarrative(re.narrative || "（结局）");
+        addMeta(re);
+        S.choices = [];
+        S.history.push({ role: "user", content: ep });
+        S.history.push({ role: "assistant", content: re.narrative });
+      } catch (e) { }
+    }
+
+    renderState(); renderChoices(); autosave();
+    compactIfNeeded();  // 异步整理记忆
+  } catch (e) {
+    toast("生成失败：" + e.message, 6000);
+    S.turn--;
+    renderState();
+  } finally { setBusy(false); }
+}
+
+async function nextChapter() {
+  if (S.busy) return;
+  snapshot();
+  setBusy(true, "推进章节中");
+  try {
+    S.chapter++;
+    S.usedRescue = false;
+    const p = chapterPrompt("玩家主动推进到下一幕。请收束当前情节，跳到新的时间/地点，开启第 " + S.chapter + " 章。");
+    const r = await askTurn([{ role: "system", content: systemPrompt() }, ...S.history.slice(-8), { role: "user", content: p }]);
+    applyDelta(r.state_delta, r);
+    S.history.push({ role: "user", content: p });
+    S.history.push({ role: "assistant", content: r.narrative });
+    S.choices = r.choices || [];
+    addChapterLabel("第 " + S.chapter + " 章");
+    await addNarrative(r.narrative || "（没有剧情）");
+    addMeta(r);
+    renderState(); renderChoices(); autosave();
+  } catch (e) { toast("推进失败：" + e.message); S.chapter--; }
+  finally { setBusy(false); }
+}
+
+/* ================= 存档 ================= */
+const SAVE_KEY = "storysim_save_v2";
+function payload() {
+  return {
+    v: 2, title: S.title, chapter: S.chapter, chapterTitle: S.chapterTitle, turn: S.turn,
+    totalTurns: S.totalTurns, state: S.state, summary: S.summary, facts: S.facts,
+    history: S.history, choices: S.choices, ending: S.ending,
+    difficulty: S.difficulty, style: S.style, mode: S.mode,
+    world: S.world, hero: S.hero, tone: S.tone, twist: S.twist,
+    customText: S.customText, customOpen: S.customOpen, premise: S.premise, tendency: S.tendency, tags: S.tags, weights: S.weights,
+    usedRescue: !!S.usedRescue,
+    model: $("model").value, ts: Date.now()
+  };
+}
+function autosave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(payload())); } catch (e) { } }
+function save() { autosave(); toast("已存档"); }
+function replayHistory() {
+  storyEl.innerHTML = "";
+  addChapterLabel("第 " + S.chapter + " 章" + (S.title ? " · " + S.title : ""));
+  for (const m of S.history) {
+    if (m.role === "user") {
+      const a = m.content.match(/【玩家行动】([\s\S]*?)\n/);
+      if (a) addAction(a[1].trim());
+    } else if (m.content && !m.content.startsWith("（新的一幕") && !m.content.startsWith("（系统")) {
+      addNarrative(m.content, true);
+    }
+  }
+  renderState(); renderChoices();
+}
+
+function undo() {
+  if (!S.snapshot) { toast("没有可回退的回合"); return; }
+  const snap = JSON.parse(JSON.stringify(S.snapshot));
+  Object.assign(S, snap);
+  S.snapshot = null;
+  replayHistory();
+  autosave();
+  toast("已回退一回合");
+}
+
+function restore(d) {
+  Object.assign(S, {
+    title: d.title || "", chapter: d.chapter || 1, chapterTitle: d.chapterTitle || "",
+    turn: d.turn || 0, totalTurns: d.totalTurns || 0, state: d.state, summary: d.summary || "",
+    facts: d.facts || [], history: d.history || [], choices: d.choices || [], ending: !!d.ending,
+    difficulty: d.difficulty || "normal", style: d.style || "standard", mode: d.mode || "random",
+    world: d.world || "", hero: d.hero || "", tone: d.tone || "", twist: d.twist || "",
+    customText: d.customText || "", customOpen: d.customOpen || "", premise: d.premise || "", tendency: d.tendency || "none", tags: Array.isArray(d.tags) ? d.tags : [], weights: (d.weights && typeof d.weights === "object") ? d.weights : {},
+    usedRescue: !!d.usedRescue, snapshot: null
+  });
+  if (d.model) $("model").value = d.model;
+  $("overlay").classList.add("hidden");
+  replayHistory();
+}
+function load() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) { toast("没有存档"); return; }
+  try { restore(JSON.parse(raw)); toast("已读档"); } catch (e) { toast("读档失败：" + e.message); }
+}
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(payload(), null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (S.title || "story").replace(/[\\/:*?"<>|]/g, "_") + "-第" + S.chapter + "章.json";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* ================= 开局界面 ================= */
+function renderTendencyChips() {
+  const box = $("tendChips");
+  if (!box) return;
+  box.innerHTML = TENDENCIES.map(t =>
+    `<span class="chip${S.tendency === t.key ? " on" : ""}" data-k="${t.key}">${t.name}</span>`).join("");
+  box.querySelectorAll(".chip").forEach(el => {
+    el.onclick = () => { S.tendency = el.dataset.k; reroll(); };
+  });
+}
+
+/* 每栏生成一组候选：世界/主角各 6 条，基调/转折各 10 条 */
+const PICK_N = { world: 6, hero: 6, tone: 10, twist: 10 };
+function uniqPush(arr, v) { if (v && !arr.includes(v)) arr.push(v); }
+function generatePicks() {
+  const mk = (n, gen) => {
+    const out = []; let guard = 0;
+    while (out.length < n && guard++ < n * 30) uniqPush(out, gen());
+    return out;
+  };
+  S.picks = {
+    world: mk(PICK_N.world, composeWorld),
+    hero: mk(PICK_N.hero, composeHero),
+    tone: mk(PICK_N.tone, () => pick(tonePool())),
+    twist: mk(PICK_N.twist, () => pickTwist())
+  };
+}
+
+const PICK_MAP = [
+  ["selWorld", "prevWorld", "world"],
+  ["selHero", "prevHero", "hero"],
+  ["selTone", "prevTone", "tone"],
+  ["selTwist", "prevTwist", "twist"]
+];
+
+function renderPicks() {
+  for (const [selId, prevId, key] of PICK_MAP) {
+    const list = (S.picks && S.picks[key]) || [];
+    const sel = $(selId);
+    if (!list.length) { sel.innerHTML = ""; $(prevId).textContent = "—"; continue; }
+    sel.innerHTML = list.map((v, i) =>
+      `<option value="${i}">${i + 1}. ${esc(v.length > 34 ? v.slice(0, 34) + "…" : v)}</option>`).join("");
+    sel.value = "0";
+    S[key] = list[0];
+    $(prevId).textContent = list[0];
+    sel.onchange = () => {
+      const i = parseInt(sel.value, 10) || 0;
+      S[key] = list[i] || list[0];
+      $(prevId).textContent = S[key];
+    };
+  }
+}
+
+/* AI 现编的结果放到候选第一位并选中 */
+function seedPicksFromValues() {
+  if (!S.picks) generatePicks();
+  S.picks.world[0] = S.world;
+  S.picks.hero[0] = S.hero;
+  S.picks.tone[0] = S.tone;
+  S.picks.twist[0] = S.twist;
+  renderPicks();
+}
+
+function reroll() {
+  renderTagChips();
+  generatePicks();
+  renderPicks();
+  const st = poolStats();
+  const totalTxt = st.total >= 1e16
+    ? (st.total / 1e16).toFixed(1) + " 京"
+    : st.total >= 1e12 ? (st.total / 1e12).toFixed(0) + " 万亿"
+    : st.total >= 1e8 ? (st.total / 1e8).toFixed(0) + " 亿" : st.total.toLocaleString();
+  $("poolHint").textContent =
+    `组合池${S.tags && S.tags.length ? "（" + S.tags.join("×") + "）" : ""}：世界 ${st.w.toLocaleString()} 种 · 主角 ${st.h.toLocaleString()} 种 · 基调 ${st.toneCount} · 转折 ${st.twistCount}` +
+    ` → 合计约 ${totalTxt}种（还没算模型自由发挥）`;
+}
+
+/* 让模型现场编一套全新设定（不受词库限制） */
+async function aiRoll() {
+  if (S.settings.provider !== "cloud" && !$("model").value) { toast("请先在顶部选一个模型"); return; }
+  const btn = $("btnAiRoll"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "AI 构思中…";
+  try {
+    const sys = '你是故事设定生成器。必须同时输出四个键，缺一不可。只输出 JSON：{"world":"...","hero":"...","tone":"...","twist":"..."}，不要解释。';
+    const usr = `随机创造一个前所未见的故事设定，四个字段都要短：
+world（40-60字）：时代 + 地点 + 一条特殊规则
+hero（40-60字）：身份 + 一段过去 + 一个目标
+tone（1-4字）：整体氛围
+twist（15-30字）：一句话转折，要出人意料
+不要用"末世""赛博朋克""仙侠"这类烂大街标签。`;
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const got = [];
+    if (r.world) { S.world = String(r.world).trim(); got.push("世界"); }
+    if (r.hero) { S.hero = String(r.hero).trim(); got.push("主角"); }
+    if (r.tone) { S.tone = String(r.tone).trim(); got.push("基调"); }
+    if (r.twist) { S.twist = String(r.twist).trim(); got.push("转折"); }
+    if (!got.length) throw new Error("模型没有返回可用字段");
+    // 缺的字段用组合池补齐，保证四项都有
+    if (!r.world) S.world = composeWorld();
+    if (!r.hero) S.hero = composeHero();
+    if (!r.tone) S.tone = pick(TONES);
+    if (!r.twist) S.twist = pick(TWISTS);
+    seedPicksFromValues();
+    toast(got.length === 4 ? "AI 编好了一套新设定" : "AI 只给了 " + got.join("、") + "，其余用组合池补齐");
+  } catch (e) {
+    toast("AI 生成失败：" + e.message, 6000);
+  } finally {
+    btn.disabled = false; btn.textContent = old;
+  }
+}
+function openOverlay() {
+  $("overlay").classList.remove("hidden");
+  reroll();
+}
+function closeOverlay() {
+  $("overlay").classList.add("hidden");
+  if (!S.history.length && !storyEl.textContent.trim()) {
+    storyEl.innerHTML = '<div class="muted" style="padding:40px;text-align:center;line-height:2">' +
+      '还没有故事。<br>点右上角「新故事」开始，或按 Esc。</div>';
+  }
+}
+document.querySelectorAll("#overlay .tab").forEach(tab => {
+  tab.onclick = () => {
+    document.querySelectorAll("#overlay .tab").forEach(t => t.classList.remove("on"));
+    tab.classList.add("on");
+    const m = tab.dataset.mode;
+    $("panePremise").style.display = m === "premise" ? "" : "none";
+    $("paneRandom").style.display = m === "random" ? "" : "none";
+    $("paneCustom").style.display = m === "custom" ? "" : "none";
+    $("btnStart").textContent = m === "random" ? "开始随机故事"
+      : m === "premise" ? "让 AI 补全并开始" : "按我的设定开始";
+  };
+});
+
+/* ================= 初始化 ================= */
+async function loadModels() {
+  const sel = $("model");
+  if (S.settings.provider === "cloud") {
+    sel.innerHTML = `<option value="">（云端）${esc(S.settings.cloud.model || "未配置")}</option>`;
+    sel.onchange = null;
+    return;
+  }
+  sel.innerHTML = '<option value="">加载中…</option>';
+  try {
+    const d = await api("/api/tags");
+    const models = (d.models || []).map(m => m.name).sort();
+    if (!models.length) { sel.innerHTML = '<option value="">没有模型</option>'; return; }
+    sel.innerHTML = models.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    const saved = localStorage.getItem("storysim_model");
+    if (saved && models.includes(saved)) sel.value = saved;
+    sel.onchange = () => localStorage.setItem("storysim_model", sel.value);
+  } catch (e) {
+    sel.innerHTML = '<option value="">无法连接 Ollama</option>';
+    toast("无法连接 Ollama：" + e.message, 5000);
+  }
+}
+
+/* ---- 设置相关的小工具 ---- */
+function syncWebButton() {
+  const b = $("btnWeb");
+  if (!b) return;
+  b.textContent = S.settings.web ? "🌐 联网：开" : "🌐 联网：关";
+  b.style.borderColor = S.settings.web ? "#6fb1a0" : "";
+  b.style.color = S.settings.web ? "#6fb1a0" : "";
+}
+function syncProviderUI() {
+  const isCloud = S.settings.provider === "cloud";
+  document.querySelectorAll("#settingsOverlay .tab").forEach(t =>
+    t.classList.toggle("on", t.dataset.provider === S.settings.provider));
+  const pane = $("paneCloud");
+  if (pane) pane.style.display = isCloud ? "" : "none";
+  const sel = $("model");
+  if (sel) sel.title = isCloud ? "当前用云端：" + S.settings.cloud.model : "当前用本地 Ollama";
+}
+async function detectCloudModels() {
+  const base = ($("cloudBase").value.trim() || "").replace(/\/+$/, "");
+  const key = $("cloudKey").value.trim();
+  const st = $("cloudStatus"), pick = $("cloudModelPick");
+  if (!base || !key) { st.style.color = "#c8553d"; st.textContent = "先填 Base URL 和 API Key"; return; }
+  st.style.color = ""; st.textContent = "正在读取模型列表…";
+  try {
+    const isFile = location.protocol === "file:";
+    const res = await fetch(isFile ? base + "/models" : "/proxy", {
+      method: "GET",
+      headers: isFile
+        ? { "Authorization": "Bearer " + key }
+        : { "X-Target": base + "/models", "X-Auth": "Bearer " + key }
+    });
+    const txt = await res.text();
+    let data; try { data = JSON.parse(txt); } catch (e) { throw new Error(txt.slice(0, 120)); }
+    if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+    const ids = (data.data || data.models || []).map(x => x.id || x.name).filter(Boolean);
+    if (!ids.length) throw new Error("接口没返回模型列表");
+    const prefer = ids.find(x => x === "deepseek-flash") || ids.find(x => /flash/i.test(x)) || ids[0];
+    pick.innerHTML = ids.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+    pick.style.display = "";
+    pick.value = prefer;
+    $("cloudModel").value = prefer;
+    pick.onchange = () => { $("cloudModel").value = pick.value; };
+    st.style.color = "#8fb37a";
+    st.textContent = "✅ 读到 " + ids.length + " 个模型，已选 " + prefer;
+  } catch (e) {
+    pick.style.display = "none";
+    st.style.color = "#c8553d";
+    st.textContent = "❌ " + e.message;
+  }
+}
+
+function openSettings() {
+  $("cloudBase").value = S.settings.cloud.base;
+  $("cloudKey").value = S.settings.cloud.key;
+  $("cloudModel").value = S.settings.cloud.model;
+  $("webToggle").checked = !!S.settings.web;
+  $("cloudStatus").textContent = "";
+  syncProviderUI();
+  $("settingsOverlay").classList.remove("hidden");
+}
+
+/* ===== 多标签 + 权重 + 自定义标签（覆盖前面的简单版实现） ===== */
+const TAG_GROUPS = [
+  { name: "题材", tags: ["科幻", "修仙", "悬疑", "恐怖", "武侠", "都市", "奇幻", "废土", "历史", "玄幻"] },
+  { name: "元素", tags: ["重生", "穿越", "系统", "无限流", "克苏鲁", "直播", "娱乐圈", "末世", "异能", "机械", "群像", "双线"] },
+  { name: "风格", tags: ["轻松", "热血", "致郁", "甜", "爽文", "慢热", "黑暗", "治愈", "沙雕", "冷峻"] }
+];
+
+const TAG_TO_PACK = {
+  "科幻": "scifi", "修仙": "xianxia", "悬疑": "mystery", "恐怖": "horror",
+  "武侠": "wuxia", "都市": "urban", "奇幻": "fantasy", "废土": "wasteland"
+};
+
+const CUSTOM_KEY = "storysim_custompacks";
+const TAGSTATE_KEY = "storysim_tagstate";
+
+function loadCustomPacks() {
+  try { return JSON.parse(localStorage.getItem(CUSTOM_KEY) || "{}"); } catch (e) { return {}; }
+}
+function saveCustomPacks() {
+  try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(S.customPacks || {})); } catch (e) { }
+}
+function registerCustomPacks() {
+  for (const [name, pack] of Object.entries(S.customPacks || {})) {
+    if (!pack) continue;
+    GENRE_PACKS["custom_" + name] = pack;
+    TAG_TO_PACK[name] = "custom_" + name;
+  }
+}
+function genreTagList() {
+  const base = TAG_GROUPS[0].tags.slice();
+  for (const n of Object.keys(S.customPacks || {})) if (!base.includes(n)) base.push(n);
+  return base;
+}
+function selectedGenreTags() {
+  const out = [];
+  for (const t of S.tags) if (TAG_TO_PACK[t] && GENRE_PACKS[TAG_TO_PACK[t]]) out.push(t);
+  return out;
+}
+function tagPacks() { return selectedGenreTags().map(t => GENRE_PACKS[TAG_TO_PACK[t]]); }
+function weightOf(tag) {
+  const w = Number(S.weights && S.weights[tag]);
+  return isFinite(w) && w > 0 ? w : 1;
+}
+function weightedPickFrom(tags) {
+  if (!tags.length) return null;
+  const total = tags.reduce((n, t) => n + weightOf(t), 0);
+  let r = Math.random() * total;
+  for (const t of tags) { r -= weightOf(t); if (r <= 0) return t; }
+  return tags[tags.length - 1];
+}
+function weightedPair() {
+  const tags = selectedGenreTags();
+  if (!tags.length) return [null, null];
+  const a = weightedPickFrom(tags);
+  const rest = tags.filter(t => t !== a);
+  const b = rest.length ? weightedPickFrom(rest) : a;
+  return [a, b];
+}
+
+/* 世界：主标签出 时代/地点/社会，副标签出 规则 */
+function composeWorld() {
+  const [ta, tb] = weightedPair();
+  if (!ta) {
+    return `${pick(WORLD_PARTS.era)}，${pick(WORLD_PARTS.place)}。这里${pick(WORLD_PARTS.rule)}；${pick(WORLD_PARTS.society)}。`;
+  }
+  const A = GENRE_PACKS[TAG_TO_PACK[ta]], B = GENRE_PACKS[TAG_TO_PACK[tb]] || A;
+  return `${pick(A.era)}，${pick(A.place)}。这里${pick(B.rule)}；${pick(A.society)}。`;
+}
+/* 主角：主标签出 身份/过去，副标签出 目标/秘密 */
+function composeHero() {
+  const [ta, tb] = weightedPair();
+  if (!ta) {
+    return `${pick(HERO_PARTS.role)}，${pick(HERO_PARTS.past)}。眼下最想做的是：${pick(HERO_PARTS.goal)}。但${pick(HERO_PARTS.secret)}。`;
+  }
+  const A = GENRE_PACKS[TAG_TO_PACK[ta]], B = GENRE_PACKS[TAG_TO_PACK[tb]] || A;
+  return `${pick(A.role)}，${pick(A.past)}。眼下最想做的是：${pick(B.goal)}。但${pick(B.secret)}。`;
+}
+function tonePool() {
+  const pks = tagPacks();
+  if (!pks.length) return TONES;
+  const seen = new Set(), out = [];
+  for (const pk of pks) for (const t of (pk.tone || [])) if (!seen.has(t)) { seen.add(t); out.push(t); }
+  return out.length ? out : TONES;
+}
+function pickTwist() {
+  const pks = tagPacks();
+  if (!pks.length) return Math.random() < 0.5 ? pick(TWISTS) : composeTwist();
+  const all = [];
+  for (const pk of pks) all.push(...(pk.twist || []));
+  return all.length ? pick(all) : pick(TWISTS);
+}
+function poolStats() {
+  const pks = tagPacks();
+  if (!pks.length) {
+    const w = WORLD_PARTS.era.length * WORLD_PARTS.place.length * WORLD_PARTS.rule.length * WORLD_PARTS.society.length;
+    const h = HERO_PARTS.role.length * HERO_PARTS.past.length * HERO_PARTS.goal.length * HERO_PARTS.secret.length;
+    const twistCount = TWISTS.length + TWIST_PARTS.subj.length * TWIST_PARTS.when.length * TWIST_PARTS.act.length;
+    return { w, h, total: w * h * TONES.length * twistCount, twistCount, toneCount: TONES.length };
+  }
+  const era = Math.max(...pks.map(p => p.era.length));
+  const place = Math.max(...pks.map(p => p.place.length));
+  const soc = Math.max(...pks.map(p => p.society.length));
+  const rules = pks.reduce((n, p) => n + p.rule.length, 0);
+  const role = Math.max(...pks.map(p => p.role.length));
+  const past = Math.max(...pks.map(p => p.past.length));
+  const goals = pks.reduce((n, p) => n + p.goal.length, 0);
+  const secrets = pks.reduce((n, p) => n + p.secret.length, 0);
+  const w = era * place * rules * soc;
+  const h = role * past * goals * secrets;
+  const tones = tonePool().length;
+  const twists = pks.reduce((n, p) => n + p.twist.length, 0);
+  return { w, h, total: w * h * tones * twists, twistCount: twists, toneCount: tones };
+}
+
+function saveTagState() {
+  try { localStorage.setItem(TAGSTATE_KEY, JSON.stringify({ tags: S.tags, weights: S.weights })); } catch (e) { }
+}
+function loadTagState() {
+  try {
+    const d = JSON.parse(localStorage.getItem(TAGSTATE_KEY) || "{}");
+    if (Array.isArray(d.tags)) S.tags = d.tags;
+    if (d.weights && typeof d.weights === "object") S.weights = d.weights;
+  } catch (e) { }
+}
+
+function renderTagChips() {
+  const box = $("tagGroups");
+  if (!box) return;
+  const rows = [
+    { name: "题材", tags: genreTagList(), add: true },
+    { name: "元素", tags: TAG_GROUPS[1].tags },
+    { name: "风格", tags: TAG_GROUPS[2].tags }
+  ];
+  box.innerHTML = rows.map(g => `
+    <div class="tagrow"><span class="taglabel">${g.name}</span>${g.tags.map(t =>
+      `<span class="chip${S.tags.includes(t) ? " on" : ""}" data-t="${esc(t)}">${esc(t)}</span>`).join("")}
+      ${g.add ? `<span class="chip addchip" id="btnAddTag">＋自定义</span>` : ""}
+    </div>`).join("")
+    + `<div class="tagrow" id="weightRow"></div>`
+    + `<div class="muted" id="tagHint" style="margin-top:6px"></div>`;
+
+  box.querySelectorAll(".chip[data-t]").forEach(el => {
+    el.onclick = () => {
+      const t = el.dataset.t, i = S.tags.indexOf(t);
+      if (i >= 0) S.tags.splice(i, 1);
+      else { S.tags.push(t); if (!(t in S.weights)) S.weights[t] = 50; }
+      saveTagState(); renderTagChips(); reroll();
+    };
+  });
+  const addBtn = $("btnAddTag");
+  if (addBtn) addBtn.onclick = addCustomTagPrompt;
+  renderWeights();
+  const hint = $("tagHint");
+  if (hint) {
+    hint.textContent = S.tags.length
+      ? "已选：" + S.tags.join(" × ") + "（题材按权重决定主/副：主出场地，副出规则；元素/风格只作写作约束）"
+      : "不选 = 全素材池随机；可多选题材，并给每题材料设置权重";
+  }
+}
+
+function renderWeights() {
+  const row = $("weightRow");
+  if (!row) return;
+  const tags = selectedGenreTags();
+  if (!tags.length) { row.innerHTML = ""; return; }
+  row.innerHTML = `<span class="taglabel">权重</span>` + tags.map(t =>
+    `<span class="wtag">${esc(t)}<input type="number" class="winput" data-w="${esc(t)}" min="0" max="100" step="5" value="${Math.round(weightOf(t))}"></span>`).join("");
+  row.querySelectorAll(".winput").forEach(inp => {
+    inp.onchange = () => {
+      S.weights[inp.dataset.w] = Math.max(0, Number(inp.value) || 0);
+      saveTagState(); reroll();
+    };
+  });
+}
+
+/* ---- 自定义标签：让 AI 生成一套素材包并存下来 ---- */
+async function aiMakePack(name) {
+  const sys = '你是小说素材生成器。只输出 JSON：{"era":[],"place":[],"rule":[],"society":[],"role":[],"past":[],"goal":[],"secret":[],"tone":[],"twist":[]}，每个数组 5 条中文短句，不要解释。';
+  const usr = `为「${name}」这个题材生成素材：
+era 时代背景、place 地点、rule 世界规则、society 社会结构、
+role 主角身份、past 主角过去、goal 主角目标、secret 主角秘密、tone 氛围词、twist 反转点。
+每条 8-20 字，具体、有画面感，避免烂大街的设定。`;
+  try {
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 900 });
+    const arr = (v) => Array.isArray(v) ? v.map(s => String(s).trim()).filter(Boolean).slice(0, 8) : [];
+    const pack = {
+      era: arr(r.era), place: arr(r.place), rule: arr(r.rule), society: arr(r.society),
+      role: arr(r.role), past: arr(r.past), goal: arr(r.goal), secret: arr(r.secret),
+      tone: arr(r.tone), twist: arr(r.twist)
+    };
+    const need = ["era", "place", "rule", "society", "role", "past", "goal", "secret"];
+    return need.every(k => pack[k].length >= 3) ? pack : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function addCustomTagPrompt() {
+  const name = (prompt("输入自定义题材标签（例：蒸汽朋克 / 赛博修仙 / 克苏鲁乡村）") || "").trim();
+  if (!name) return;
+  if (S.tags.includes(name)) { toast("已经选了这个标签"); return; }
+  if (!S.customPacks[name]) {
+    toast("正在让 AI 为「" + name + "」生成素材…", 6000);
+    const pack = await aiMakePack(name);
+    if (pack) {
+      S.customPacks[name] = pack;
+      saveCustomPacks(); registerCustomPacks();
+      toast("「" + name + "」素材已生成并保存");
+    } else {
+      toast("素材生成失败，先把它当作写作约束使用", 5000);
+    }
+  }
+  S.tags.push(name);
+  if (!(name in S.weights)) S.weights[name] = 50;
+  saveTagState(); renderTagChips(); reroll();
+}
+
+/* ===== 语音朗读：多角色分音色 ===== */
+const VOICE_KEY = "storysim_voice";
+
+function loadVoiceCfg() {
+  try {
+    const d = JSON.parse(localStorage.getItem(VOICE_KEY) || "{}");
+    return {
+      enabled: !!d.enabled,
+      rate: d.rate || 1,
+      dialogueOnly: !!d.dialogueOnly,
+      speed: d.speed || 1,
+      roles: d.roles || {}
+    };
+  } catch (e) { return { enabled: false, rate: 1, dialogueOnly: false, speed: 1, roles: {} }; }
+}
+function saveVoiceCfg() {
+  try { localStorage.setItem(VOICE_KEY, JSON.stringify(S.voiceCfg)); } catch (e) { }
+}
+
+function allVoices() {
+  if (!("speechSynthesis" in window)) return [];
+  return speechSynthesis.getVoices() || [];
+}
+function voicePool() {
+  const all = allVoices();
+  const zh = all.filter(v => /^zh|Chinese/i.test(v.lang + " " + v.name));
+  return zh.length ? zh : all;
+}
+
+/* 角色 → 音色分配（首次出现时自动分配，可在面板改） */
+function roleConfig(name) {
+  const roles = S.voiceCfg.roles;
+  let cfg = roles[name];
+  if (!cfg) {
+    const pool = voicePool();
+    const idx = Object.keys(roles).length;
+    const v = pool.length ? pool[idx % pool.length] : null;
+    const pitches = [1.0, 0.85, 1.15, 0.95, 1.25, 0.8];
+    cfg = {
+      voiceURI: v ? v.voiceURI : "",
+      pitch: name === "旁白" ? 1.0 : pitches[idx % pitches.length],
+      rate: name === "旁白" ? 1.0 : 1.0
+    };
+    roles[name] = cfg;
+    saveVoiceCfg();
+  }
+  return cfg;
+}
+
+/* 从剧情里拆出「旁白 / 角色台词」 */
+const SPK_ADV = "(?:低声|轻声|小声|冷声|沉声|颤声|笑着|冷笑|苦笑|缓缓|慢慢|忽然|突然)?";
+const SPK_VERB = "(?:说道|喊道|问道|答道|叫道|开口|说|道|问|喊|答|叫|嘟囔|喃喃|补充|嚷|吼|嘀咕)";
+const TAG_END = new RegExp(SPK_ADV + SPK_VERB + "[：:]?[，,]?\\s*$");
+const TAG_START = new RegExp("^\\s*[，,]?\\s*([\\u4e00-\\u9fa5]{2,4}?)(?:" + SPK_ADV + ")?" + SPK_VERB + "[，,：:]?");
+
+function nameFromText(w) {
+  let t = String(w || "").replace(/[，。；、：:！？\s"“”]+$/, "").trim();
+  if (!t) return null;
+  const clauses = t.split(/[，。；、：:！？\n"]+/);
+  let c = (clauses[clauses.length - 1] || "").trim();
+  if (!c) return null;
+  if (/^[\u4e00-\u9fa5]{2,4}$/.test(c)) return c;      // 整段就是名字
+  const m = c.match(/^([\u4e00-\u9fa5]{2})/);            // 否则取开头两个字
+  return m ? m[1] : null;
+}
+
+/* gap 结尾处有「…说：」这种提示语 → 说话人 */
+function speakerFromGap(gap) {
+  if (!gap || !TAG_END.test(gap)) return null;
+  return nameFromText(gap.replace(TAG_END, ""));
+}
+/* 引号后面跟着「小梅喊道，」 */
+function speakerFromAfter(after) {
+  const m = String(after || "").match(TAG_START);
+  if (!m) return null;
+  return nameFromText(String(after).slice(m[0].length).length >= 0 ? m[1] : m[1]);
+}
+
+function parseDialogue(text) {
+  const out = [];
+  if (!text) return out;
+  const re = /[“"]([^”"]{1,200})[”"]/g;
+  let last = 0, m;
+  while ((m = re.exec(text)) !== null) {
+    const gap = text.slice(last, m.index);
+    const afterRaw = text.slice(m.index + m[0].length, m.index + m[0].length + 20);
+    const who = speakerFromGap(gap) || speakerFromAfter(afterRaw) || "旁白";
+
+    let narr = gap.replace(TAG_END, "").trim();
+    if (who !== "旁白" && narr.endsWith(who)) narr = narr.slice(0, narr.length - who.length).trim();
+    narr = narr.replace(/^[，,、\s]+/, "").replace(/[，,]\s*$/, "").trim();
+    if (narr) out.push({ speaker: "旁白", text: narr });
+
+    out.push({ speaker: who, text: m[1].trim() });
+    last = m.index + m[0].length;
+  }
+  let rest = text.slice(last).replace(TAG_START, "").replace(/^[，,、\s]+/, "").trim();
+  if (rest) out.push({ speaker: "旁白", text: rest });
+  return out.length ? out : [{ speaker: "旁白", text }];
+}
+
+let voiceQueueToken = 0;
+function stopSpeak() {
+  try { speechSynthesis.cancel(); } catch (e) { }
+  clearSpeaking();
+  voiceQueueToken++;
+}
+
+function speakNarrative(text, el) {
+  if (!S.voiceCfg.enabled || !text) return;
+  if (!("speechSynthesis" in window)) { toast("当前浏览器不支持语音朗读"); return; }
+  stopSpeak();
+  const token = voiceQueueToken;
+  const segs = (S.narrSegs && S.narrSegs.length) ? S.narrSegs : parseDialogue(text);
+  const onlyDialogue = !!S.voiceCfg.dialogueOnly;
+  const speed = Number(S.voiceCfg.speed) || 1;
+  const container = el || S.lastNarrEl;
+
+  const list = [];
+  segs.forEach((s, i) => {
+    if (onlyDialogue && s.speaker === "旁白") return;
+    list.push({ text: s.text, speaker: s.speaker, i });
+  });
+  if (!list.length) return;   // 全是旁白，且开了"只听对话"
+
+  let k = 0;
+  const next = () => {
+    if (token !== voiceQueueToken || k >= list.length) { clearSpeaking(); return; }
+    const seg = list[k++];
+    if (container) {
+      clearSpeaking();
+      const span = container.querySelector('.seg[data-i="' + seg.i + '"]');
+      if (span) {
+        span.classList.add("speaking");
+        try { span.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { }
+      }
+    }
+    const u = new SpeechSynthesisUtterance(seg.text.slice(0, 300));
+    const cfg = roleConfig(seg.speaker);
+    const pool = allVoices();
+    const v = pool.find(x => x.voiceURI === cfg.voiceURI);
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : "zh-CN";
+    u.rate = Math.max(0.5, Math.min(2, (Number(cfg.rate) || 1) * speed));
+    u.pitch = Math.max(0.5, Math.min(2, Number(cfg.pitch) || 1));
+    u.onend = next;
+    u.onerror = next;
+    try { speechSynthesis.speak(u); } catch (e) { next(); }
+  };
+  next();
+}
+
+/* ---- 面板 ---- */
+function voiceLabel(v) { return v.name.replace(/^Microsoft\s*/, "").replace(/^Google\s*/, ""); }
+
+function renderVoicePanel() {
+  const box = $("voiceRoles");
+  if (!box) return;
+  const pool = voicePool();
+  const roles = Object.keys(S.voiceCfg.roles);
+  if (!roles.length) {
+    box.innerHTML = '<div class="muted">还没有角色。玩一两回合、出现对话后，这里会自动列出角色。</div>';
+    return;
+  }
+  box.innerHTML = roles.map(name => {
+    const cfg = S.voiceCfg.roles[name] || {};
+    const opts = pool.map(v =>
+      `<option value="${esc(v.voiceURI)}"${v.voiceURI === cfg.voiceURI ? " selected" : ""}>${esc(voiceLabel(v))}（${esc(v.lang)}）</option>`
+    ).join("");
+    return `<div class="vrow">
+      <span class="vname">${esc(name)}</span>
+      <select class="vsel" data-role="${esc(name)}">${opts || '<option value="">无可用语音</option>'}</select>
+      <span class="muted">音调</span>
+      <input type="number" class="vnum" data-role="${esc(name)}" data-k="pitch" min="0.5" max="2" step="0.05" value="${cfg.pitch || 1}">
+      <span class="muted">语速</span>
+      <input type="number" class="vnum" data-role="${esc(name)}" data-k="rate" min="0.5" max="2" step="0.05" value="${cfg.rate || 1}">
+    </div>`;
+  }).join("");
+
+  box.querySelectorAll(".vsel").forEach(el => {
+    el.onchange = () => {
+      S.voiceCfg.roles[el.dataset.role].voiceURI = el.value;
+      saveVoiceCfg();
+    };
+  });
+  box.querySelectorAll(".vnum").forEach(el => {
+    el.onchange = () => {
+      const k = el.dataset.k;
+      S.voiceCfg.roles[el.dataset.role][k] = Math.max(0.5, Math.min(2, Number(el.value) || 1));
+      saveVoiceCfg();
+    };
+  });
+}
+
+function syncVoiceControls() {
+  const d = $("voiceDialogueOnly"), sp = $("voiceSpeed"), spv = $("voiceSpeedVal");
+  if (!d || !sp) return;
+  d.checked = !!S.voiceCfg.dialogueOnly;
+  sp.value = S.voiceCfg.speed || 1;
+  if (spv) spv.textContent = (Number(sp.value) || 1).toFixed(2) + "×";
+}
+
+function syncVoiceButton() {
+  const b = $("btnVoice");
+  if (!b) return;
+  b.textContent = S.voiceCfg.enabled ? "🔊 语音：开" : "🔊 语音：关";
+  b.style.borderColor = S.voiceCfg.enabled ? "#6fb1a0" : "";
+  b.style.color = S.voiceCfg.enabled ? "#6fb1a0" : "";
+}
+
+function openVoicePanel() {
+  syncVoiceControls();
+  renderVoicePanel();
+  $("voiceOverlay").classList.remove("hidden");
+  // 浏览器的语音列表是异步加载的，稍等一下再判断
+  if (!allVoices().length) {
+    setTimeout(() => {
+      renderVoicePanel();
+      if (!allVoices().length) {
+        toast("没读到系统语音。Windows 设置 → 时间和语言 → 语音 → 添加中文语音包，然后重开浏览器", 8000);
+      }
+    }, 1500);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  S.customPacks = loadCustomPacks();
+  registerCustomPacks();
+  loadTagState();
+  loadModels(); reroll(); syncWebButton(); syncProviderUI();
+  $("btnStart").onclick = startGame;
+  $("btnReroll").onclick = reroll;
+  $("btnAiRoll").onclick = aiRoll;
+
+  /* ---- 联网开关 ---- */
+  /* ---- 语音 ---- */
+  S.voiceCfg = loadVoiceCfg();
+  syncVoiceButton();
+  if ("speechSynthesis" in window) {
+    speechSynthesis.onvoiceschanged = () => {
+      if (!$("voiceOverlay").classList.contains("hidden")) renderVoicePanel();
+    };
+  }
+  $("btnVoice").onclick = () => {
+    S.voiceCfg.enabled = !S.voiceCfg.enabled;
+    saveVoiceCfg(); syncVoiceButton();
+    if (S.voiceCfg.enabled) {
+      toast("语音已开：每段剧情自动朗读（角色自动分音色）");
+      if (S.lastNarrative) speakNarrative(S.lastNarrative);
+    } else {
+      stopSpeak();
+      toast("语音已关");
+    }
+  };
+  $("btnVoiceCfg").onclick = openVoicePanel;
+  {
+    const dOnly = $("voiceDialogueOnly"), spd = $("voiceSpeed"), spdV = $("voiceSpeedVal");
+    dOnly.onchange = () => { S.voiceCfg.dialogueOnly = dOnly.checked; saveVoiceCfg(); };
+    spd.oninput = () => {
+      S.voiceCfg.speed = Number(spd.value) || 1;
+      spdV.textContent = (Number(spd.value)).toFixed(2) + "×";
+    };
+    spd.onchange = () => saveVoiceCfg();
+  }
+  $("btnCloseVoice").onclick = () => $("voiceOverlay").classList.add("hidden");
+  $("btnCloseVoice2").onclick = () => $("voiceOverlay").classList.add("hidden");
+  $("voiceOverlay").addEventListener("click", (e) => {
+    if (e.target.id === "voiceOverlay") $("voiceOverlay").classList.add("hidden");
+  });
+  $("btnVoiceTest").onclick = () => {
+    if (S.lastNarrative) speakNarrative(S.lastNarrative);
+    else toast("还没有剧情可试听");
+  };
+  $("btnVoiceStop").onclick = stopSpeak;
+
+  $("btnReload").onclick = () => {
+    autosave();
+    sessionStorage.setItem("storysim_autoresume", "1");
+    location.replace(location.pathname + "?_r=" + Date.now());
+  };
+  $("btnWeb").onclick = () => {
+    S.settings.web = !S.settings.web;
+    persistSettings(); syncWebButton();
+    toast(S.settings.web ? "已开启联网检索（每回合百度查资料）" : "已关闭联网");
+  };
+
+  /* ---- 设置面板 ---- */
+  $("btnSettings").onclick = openSettings;
+  $("btnCloseSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
+  $("btnCancelSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
+  $("settingsOverlay").addEventListener("click", (e) => {
+    if (e.target.id === "settingsOverlay") $("settingsOverlay").classList.add("hidden");
+  });
+  document.querySelectorAll("#settingsOverlay .tab").forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll("#settingsOverlay .tab").forEach(t => t.classList.remove("on"));
+      tab.classList.add("on");
+      $("paneCloud").style.display = tab.dataset.provider === "cloud" ? "" : "none";
+    };
+  });
+  $("btnSaveSettings").onclick = () => {
+    const provider = document.querySelector("#settingsOverlay .tab.on")?.dataset.provider || "ollama";
+    S.settings.provider = provider;
+    S.settings.cloud = {
+      base: $("cloudBase").value.trim() || DEFAULT_SETTINGS.cloud.base,
+      key: $("cloudKey").value.trim(),
+      model: $("cloudModel").value.trim() || DEFAULT_SETTINGS.cloud.model
+    };
+    S.settings.web = $("webToggle").checked;
+    persistSettings(); syncWebButton(); loadModels();
+    $("settingsOverlay").classList.add("hidden");
+    toast(provider === "cloud" ? "已切换到云端：" + S.settings.cloud.model : "已切换到本地 Ollama");
+  };
+  $("btnSelfCheck").onclick = async () => {
+    const st = $("selfCheckStatus");
+    st.style.color = ""; st.textContent = "检查中…";
+    try {
+      const d = await api("/api/tags");
+      const names = (d.models || []).map(m => m.name);
+      const cur = $("model").value;
+      if (S.settings.provider === "cloud") {
+        st.textContent = "本地 Ollama 在线（" + names.length + " 个）；当前用云端：" + (S.settings.cloud.model || "未填");
+      } else if (!names.length) {
+        st.style.color = "#c8553d"; st.textContent = "Ollama 在线，但一个模型都没有，请先 ollama pull";
+      } else if (!cur) {
+        st.style.color = "#c8553d"; st.textContent = "Ollama 在线（" + names.length + " 个），但顶部没选模型";
+      } else {
+        st.style.color = "#8fb37a"; st.textContent = "✅ Ollama 在线，共 " + names.length + " 个模型，当前：" + cur;
+      }
+    } catch (e) {
+      st.style.color = "#c8553d"; st.textContent = "❌ 连不上 Ollama：" + e.message + "（确认 Ollama 已启动）";
+    }
+  };
+  $("btnListModels").onclick = detectCloudModels;
+  $("btnTestCloud").onclick = async () => {
+    const st = $("cloudStatus");
+    const base = ($("cloudBase").value.trim() || "").replace(/\/+$/, "");
+    const key = $("cloudKey").value.trim();
+    const model = $("cloudModel").value.trim();
+    if (!base || !key || !model) { st.textContent = "请先填完三项"; return; }
+    st.textContent = "测试中…";
+    try {
+      const res = await fetch("/proxy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Target": base + "/chat/completions", "X-Auth": "Bearer " + key },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 4 })
+      });
+      const txt = await res.text();
+      if (res.ok) { st.style.color = "#8fb37a"; st.textContent = "✅ 连接成功"; detectCloudModels(); }
+      else {
+        let msg = txt.slice(0, 120);
+        try { msg = JSON.parse(txt)?.error?.message || msg; } catch (e) { }
+        st.style.color = "#c8553d"; st.textContent = "❌ " + msg;
+      }
+    } catch (e) { st.style.color = "#c8553d"; st.textContent = "❌ " + e.message; }
+  };
+
+  $("btnCloseModal").onclick = closeOverlay;
+  $("overlay").addEventListener("click", (e) => { if (e.target.id === "overlay") closeOverlay(); });
+  $("btnPremiseExample").onclick = () => {
+    $("premiseText").value = PREMISES[Math.floor(Math.random() * PREMISES.length)];
+  };
+  $("btnNew").onclick = openOverlay;
+  $("btnSave").onclick = save;
+  $("btnLoad").onclick = load;
+  $("btnExport").onclick = exportJSON;
+  $("btnImport").onclick = () => $("fileImport").click();
+  $("btnUndo").onclick = undo;
+  $("btnChapter").onclick = nextChapter;
+  $("fileImport").onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { try { restore(JSON.parse(rd.result)); toast("已导入"); } catch (err) { toast("导入失败：" + err.message); } };
+    rd.readAsText(f); e.target.value = "";
+  };
+
+  const free = $("freeInput"), send = $("freeSend");
+  const go = () => { const v = free.value.trim(); if (!v) return; free.value = ""; takeAction(v, null); };
+  send.onclick = go;
+  free.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      const so = $("settingsOverlay");
+      if (so && !so.classList.contains("hidden")) { so.classList.add("hidden"); return; }
+      const vo = $("voiceOverlay");
+      if (vo && !vo.classList.contains("hidden")) { vo.classList.add("hidden"); return; }
+      const ov = $("overlay");
+      if (!ov.classList.contains("hidden")) { closeOverlay(); return; }
+    }
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+    if (["1", "2", "3"].includes(e.key)) {
+      const btn = document.querySelectorAll(".choice")[parseInt(e.key, 10) - 1];
+      if (btn && !btn.disabled) btn.click();
+    }
+  });
+
+  if (location.search.indexOf("settings=1") >= 0) {
+    openSettings();
+    if (location.search.indexOf("cloud=1") >= 0) {
+      const ct = document.querySelector('#settingsOverlay .tab[data-provider="cloud"]');
+      if (ct) ct.click();
+    }
+  }
+  if (location.search.indexOf("voice=1") >= 0) openVoicePanel();
+  const _q = new URLSearchParams(location.search);
+  if (_q.get("web") === "1") { S.settings.web = true; syncWebButton(); }
+  const _w = _q.get("weights");
+  if (_w) {
+    for (const pair of _w.split(",")) {
+      const [k, v] = pair.split(":");
+      if (k) S.weights[k.trim()] = Math.max(0, Number(v) || 0);
+    }
+  }
+  const _tags = _q.get("tags");
+  if (_tags) { S.tags = _tags.split(",").map(s => s.trim()).filter(Boolean); reroll(); }
+  const _tend = _q.get("tend");
+  if (_tend) {
+    const _tg = { scifi: "科幻", xianxia: "修仙", mystery: "悬疑", horror: "恐怖", wuxia: "武侠", urban: "都市", fantasy: "奇幻", wasteland: "废土" }[_tend];
+    if (_tg) { S.tags = [_tg]; reroll(); }
+  }
+  if (_q.get("autostart") === "1") {
+    const _p = _q.get("premise"); if (_p) $("premiseText").value = _p;
+    setTimeout(() => { startGame(); }, 900);
+  }
+  const _m = new URLSearchParams(location.search).get("mode");
+  if (_m) { const _t = document.querySelector(`#overlay .tab[data-mode="${_m}"]`); if (_t) _t.click(); }
+  const _autoResume = sessionStorage.getItem("storysim_autoresume") === "1";
+  sessionStorage.removeItem("storysim_autoresume");
+  if (_autoResume) {
+    if (localStorage.getItem(SAVE_KEY)) load(); else openOverlay();
+  } else if (localStorage.getItem(SAVE_KEY)) {
+    setTimeout(() => { if (confirm("检测到存档，继续上次的故事？")) load(); else openOverlay(); }, 300);
+  }
+});
+</script>
+</body>
+</html>
