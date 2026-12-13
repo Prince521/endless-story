@@ -351,6 +351,18 @@
       </div>
     </div>
 
+    <div id="paneLocal">
+      <div class="field">
+        <label>Ollama 地址</label>
+        <input type="text" id="ollamaBase" style="width:100%" placeholder="http://127.0.0.1:11434">
+      </div>
+      <p class="muted" style="margin:0 0 8px; line-height:1.7">
+        线上页面（https）想用本地模型，需要两步：<br>
+        1. 本机设置环境变量 <code>OLLAMA_ORIGINS=https://prince521.github.io</code>（或 <code>*</code>），重启 Ollama<br>
+        2. 浏览器允许该站点访问本地网络（Chrome 可能会拦一次，点允许即可）
+      </p>
+    </div>
+
     <div id="paneCloud" style="display:none">
       <div class="field">
         <label>Base URL（OpenAI 兼容根地址）</label>
@@ -1066,12 +1078,27 @@ function toast(msg, ms = 2400) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove("show"), ms);
 }
+/* 本地 Ollama：先走同源 /ollama（本地版服务器），托管环境则直连 127.0.0.1:11434 */
+async function ollamaFetch(path, body) {
+  const base = String(S.settings.ollamaBase || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const init = body
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : { method: "GET" };
+  try {
+    const res = await fetch("/ollama" + path, init);
+    const ct = String(res.headers.get("content-type") || "").toLowerCase();
+    if (res.ok && ct.indexOf("json") >= 0) return res;
+    if (res.status !== 404 && res.status !== 405 && ct.indexOf("text/html") < 0) return res;
+  } catch (e) { /* 没有本地服务器 */ }
+  try {
+    return await fetch(base + path, init);
+  } catch (e) {
+    throw new Error("连不上本地 Ollama（" + base + "）。若在线上页面使用：需要本机设置 OLLAMA_ORIGINS 允许该站点，并重启 Ollama");
+  }
+}
+
 async function api(path, body) {
-  const res = await fetch("/ollama" + path, {
-    method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const res = await ollamaFetch(path, body);
   const txt = await res.text();
   let data; try { data = JSON.parse(txt); } catch { throw new Error("返回非 JSON：" + txt.slice(0, 160)); }
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
@@ -2175,6 +2202,7 @@ async function detectCloudModels() {
 }
 
 function openSettings() {
+  $("ollamaBase").value = S.settings.ollamaBase || DEFAULT_SETTINGS.ollamaBase;
   $("cloudBase").value = S.settings.cloud.base;
   $("cloudKey").value = S.settings.cloud.key;
   $("cloudModel").value = S.settings.cloud.model;
@@ -3223,6 +3251,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll("#settingsOverlay .tab").forEach(t => t.classList.remove("on"));
       tab.classList.add("on");
       $("paneCloud").style.display = tab.dataset.provider === "cloud" ? "" : "none";
+      $("paneLocal").style.display = tab.dataset.provider === "ollama" ? "" : "none";
     };
   });
   $("btnSaveSettings").onclick = () => {
@@ -3233,6 +3262,7 @@ document.addEventListener("DOMContentLoaded", () => {
       key: $("cloudKey").value.trim(),
       model: $("cloudModel").value.trim() || DEFAULT_SETTINGS.cloud.model
     };
+    S.settings.ollamaBase = ($("ollamaBase") && $("ollamaBase").value.trim()) || DEFAULT_SETTINGS.ollamaBase;
     S.settings.web = $("webToggle").checked;
     persistSettings(); syncWebButton(); loadModels();
     $("settingsOverlay").classList.add("hidden");
