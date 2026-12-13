@@ -983,6 +983,41 @@ function loadSettings() {
   } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
 }
 function persistSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(S.settings)); }
+
+/* 判断有没有本地服务器（/proxy 后端）。托管到 GitHub Pages 等静态站点时没有 */
+function backendAvailable() {
+  if (location.protocol === "file:") return false;
+  try { if (sessionStorage.getItem("storysim_nobackend") === "1") return false; } catch (e) { }
+  return true;
+}
+function markNoBackend() {
+  try { sessionStorage.setItem("storysim_nobackend", "1"); } catch (e) { }
+}
+
+/* 统一入口：有后端走 /proxy，没后端（托管/本地文件）直连云端 */
+async function cloudFetch(base, path, body, authHeaders) {
+  const url = base.replace(/\/+$/, "") + path;
+  const method = body ? "POST" : "GET";
+  const direct = () => fetch(url, { method, headers: authHeaders, body });
+  if (!backendAvailable()) return direct();
+  try {
+    const res = await fetch("/proxy", {
+      method,
+      headers: Object.assign({ "X-Target": url, "X-Auth": authHeaders["Authorization"] || "" },
+        body ? { "Content-Type": "application/json" } : {}),
+      body
+    });
+    const ct = (res.headers.get("content-type") || "").toLowerCase();
+    if (res.status === 404 || res.status === 405 || ct.indexOf("text/html") >= 0) {
+      markNoBackend();
+      return direct();
+    }
+    return res;
+  } catch (e) {
+    markNoBackend();
+    return direct();
+  }
+}
 S.settings = loadSettings();
 
 /* ================= 工具 ================= */
@@ -1199,32 +1234,15 @@ async function ask(messages, opts = {}) {
       max_tokens: predict,
       response_format: { type: "json_object" }
     });
-    // 手机上直接用文件打开（file://）时没有本地服务器，直接调云端
-    // 注意：手机浏览器禁止 file:// 页面发起网络请求，所以这条路在手机上基本走不通
+    // 有本地服务器走 /proxy，托管（GitHub Pages 等）或本地文件则直连云端
     let res;
-    if (location.protocol === "file:") {
-      try {
-        res = await fetch(base + "/chat/completions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.key },
-          body: reqBody
-        });
-      } catch (e) {
-        throw new Error("手机用文件方式打开时，浏览器会拦截所有网络请求（Failed to fetch）。" +
-          "请改用：① 电脑上运行「启动游戏-手机.bat」后用局域网地址打开 " +
-          "② USB 执行 adb reverse tcp:8765 tcp:8765 后用 http://127.0.0.1:8765 打开 " +
-          "③ 把页面放到网页托管（GitHub Pages / Vercel）后用 https 地址打开");
-      }
-    } else {
-      res = await fetch("/proxy", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Target": base + "/chat/completions",
-              "X-Auth": "Bearer " + c.key
-          },
-          body: reqBody
-        });
+    try {
+      res = await cloudFetch(base, "/chat/completions", reqBody, {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + c.key
+      });
+    } catch (e) {
+      throw new Error("连不上云端 API：" + ((e && e.message) || e));
     }
     const raw = await res.text();
     let data;
@@ -1235,8 +1253,8 @@ async function ask(messages, opts = {}) {
     if (!text.trim()) throw new Error("云端返回空内容");
   } else {
     // ---------- 本地：Ollama ----------
-    if (location.protocol === "file:") {
-      throw new Error("手机用文件方式打开时连不上电脑的 Ollama。请改用云端 API（⚙ 里填 Key），或在电脑上开服务器后用局域网地址打开");
+    if (!backendAvailable()) {
+      throw new Error("当前是托管/本机文件方式打开，连不上本地 Ollama。请改用云端 API（⚙ 里填 Key），或在电脑上启动服务器后用它的地址打开");
     }
     const model = $("model").value;
     if (!model) throw new Error("没有可用模型");
@@ -2072,13 +2090,7 @@ async function detectCloudModels() {
   if (!base || !key) { st.style.color = "#c8553d"; st.textContent = "先填 Base URL 和 API Key"; return; }
   st.style.color = ""; st.textContent = "正在读取模型列表…";
   try {
-    const isFile = location.protocol === "file:";
-    const res = await fetch(isFile ? base + "/models" : "/proxy", {
-      method: "GET",
-      headers: isFile
-        ? { "Authorization": "Bearer " + key }
-        : { "X-Target": base + "/models", "X-Auth": "Bearer " + key }
-    });
+    const res = await cloudFetch(base, "/models", null, { "Authorization": "Bearer " + key });
     const txt = await res.text();
     let data; try { data = JSON.parse(txt); } catch (e) { throw new Error(txt.slice(0, 120)); }
     if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
@@ -2668,11 +2680,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!base || !key || !model) { st.textContent = "请先填完三项"; return; }
     st.textContent = "测试中…";
     try {
-      const res = await fetch("/proxy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Target": base + "/chat/completions", "X-Auth": "Bearer " + key },
-        body: JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 4 })
-      });
+      const res = await cloudFetch(base, "/chat/completions",
+        JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 4 }),
+        { "Content-Type": "application/json", "Authorization": "Bearer " + key });
       const txt = await res.text();
       if (res.ok) { st.style.color = "#8fb37a"; st.textContent = "✅ 连接成功"; detectCloudModels(); }
       else {
@@ -2731,6 +2741,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
   if (location.search.indexOf("voice=1") >= 0) openVoicePanel();
+  if (new URLSearchParams(location.search).get("cloudtest") === "1") {
+    S.settings.provider = "cloud";
+    S.settings.cloud = { base: "https://api.deepseek.com/v1", key: "sk-fake-test", model: "deepseek-flash" };
+    setTimeout(() => {
+      openSettings();
+      const ct = document.querySelector('#settingsOverlay .tab[data-provider="cloud"]');
+      if (ct) ct.click();
+      $("cloudModel").value = "deepseek-flash";
+      $("btnTestCloud").click();
+    }, 700);
+  }
   const _q = new URLSearchParams(location.search);
   if (_q.get("web") === "1") { S.settings.web = true; syncWebButton(); }
   const _w = _q.get("weights");
