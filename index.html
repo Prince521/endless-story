@@ -139,9 +139,19 @@
   .card-body{display:flex; flex-direction:column; gap:4px}
   #items,#flags{max-height:116px; overflow-y:auto}
   #memoryText{max-height:120px}
-  #facts{max-height:92px; overflow-y:auto}  #cloudOnboard{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:76; display:flex;
+  #facts{max-height:92px; overflow-y:auto}  .help-sec{border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--panel2); padding:0 12px}
+  .help-sec summary{cursor:pointer; padding:10px 0; font-size:13.5px; color:#e6d5b0; list-style:none}
+  .help-sec summary::-webkit-details-marker{display:none}
+  .help-sec summary:before{content:"▸ "; color:var(--accent)}
+  .help-sec[open] summary:before{content:"▾ "}
+  .help-sec[open] summary{border-bottom:1px dashed #232936; margin-bottom:8px}
+  .help-body{padding-bottom:10px}
+  .ob-code{background:#0f1218; border:1px solid #232936; border-radius:8px; padding:8px 10px;
+    font-size:12px; color:#c9d3e2; white-space:pre-wrap; margin:6px 0; font-family:Consolas,monospace}
+  .ob-ul{margin:6px 0 0 18px; font-size:12px; color:var(--dim); line-height:1.8}
+  .ob-ul code, .ob-faq code{background:#0f1218; padding:1px 4px; border-radius:4px; color:#e0b464}  #helpOverlay{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:76; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
-  #cloudOnboard.hidden{display:none}
+  #helpOverlay.hidden{display:none}
   .ob-modal{max-width:620px; width:100%}
   .ob-step{display:flex; gap:12px; padding:12px 0; border-bottom:1px dashed #232936}
   .ob-num{width:24px; height:24px; border-radius:50%; background:#3a2f20; color:var(--accent);
@@ -250,22 +260,7 @@
   .card-body{display:flex; flex-direction:column; gap:4px}
   #items,#flags{max-height:116px; overflow-y:auto}
   #memoryText{max-height:120px}
-  #facts{max-height:92px; overflow-y:auto}  #cloudOnboard{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:76; display:flex;
-    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
-  #cloudOnboard.hidden{display:none}
-  .ob-modal{max-width:620px; width:100%}
-  .ob-step{display:flex; gap:12px; padding:12px 0; border-bottom:1px dashed #232936}
-  .ob-num{width:24px; height:24px; border-radius:50%; background:#3a2f20; color:var(--accent);
-    display:flex; align-items:center; justify-content:center; font-size:12px; flex:0 0 auto; margin-top:2px}
-  .ob-body{flex:1}
-  .ob-title{font-size:14px; color:var(--text); font-weight:600}
-  .ob-desc{font-size:12px; color:var(--dim); margin-top:2px}
-  .ob-link{display:inline-block; margin-top:4px; font-size:12.5px; color:#e0b464; text-decoration:underline}
-  .ob-adv{margin-top:12px; font-size:12px; color:var(--dim)}
-  .ob-adv summary{cursor:pointer}
-  .ob-faq{margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
-    background:var(--panel2); font-size:12px; color:var(--dim); line-height:1.8}
-  .ob-faq b{color:#c9d3e2}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  #facts{max-height:92px; overflow-y:auto}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -380,6 +375,7 @@
     <select id="model" title="选择模型"></select>
     <span class="mp-badge" id="mpBadge">本地</span>
   </div>
+  <button id="btnHelp" title="教程 / 帮助：云端怎么注册、本地怎么装、作品库怎么用">❓ 教程</button>
   <button id="btnSettings" class="settings-btn" title="模型设置：本地 Ollama / 云端 API（地址、Key、模型名）">⚙ 模型设置</button>
   <label class="muted">温度</label>
   <input type="number" id="temp" value="0.95" min="0" max="1.6" step="0.05" style="width:62px">
@@ -782,67 +778,146 @@
   </div>
 </div>
 
-<div id="cloudOnboard" class="hidden">
+<div id="helpOverlay" class="hidden">
   <div class="modal ob-modal">
     <button id="obClose" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
-    <h2>☁️ 用云端 AI 玩（3 分钟）</h2>
-    <p class="sub">云端 = 按用量付费，几毛钱能玩很久。不想注册？也可以切回「🖥 本地」用自己电脑跑。</p>
+    <h2>❓ 教程 / 帮助</h2>
+    <p class="sub">忘了怎么弄就点这里。选一节展开看。</p>
 
-    <div class="ob-step">
-      <div class="ob-num">1</div>
-      <div class="ob-body">
-        <div class="ob-title">注册 DeepSeek 开放平台</div>
-        <div class="ob-desc">手机号注册即可，送你免费额度。</div>
-        <a class="ob-link" href="https://platform.deepseek.com/sign_in" target="_blank" rel="noopener">→ 打开 platform.deepseek.com</a>
-      </div>
-    </div>
-
-    <div class="ob-step">
-      <div class="ob-num">2</div>
-      <div class="ob-body">
-        <div class="ob-title">创建一个 API Key</div>
-        <div class="ob-desc">左侧「API keys」→ 创建 → 复制（只显示一次，以 sk- 开头）。</div>
-        <a class="ob-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">→ 直接去创建 Key</a>
-      </div>
-    </div>
-
-    <div class="ob-step">
-      <div class="ob-num">3</div>
-      <div class="ob-body">
-        <div class="ob-title">把 Key 粘贴到下面</div>
-        <div class="row" style="margin-top:6px">
-          <input type="text" id="obKey" placeholder="sk-xxxxxxxxxxxxxxxx" style="flex:1;min-width:220px">
-          <button id="obTest">测试连接</button>
+    <details id="helpCloud" class="help-sec" open>
+      <summary>☁️ 用云端 AI（按用量付费，几分钟搞定）</summary>
+      <div class="help-body">
+        <div class="ob-step">
+          <div class="ob-num">1</div>
+          <div class="ob-body">
+            <div class="ob-title">注册 DeepSeek 开放平台</div>
+            <div class="ob-desc">手机号注册即可，新用户有免费额度。</div>
+            <a class="ob-link" href="https://platform.deepseek.com/sign_in" target="_blank" rel="noopener">→ 打开 platform.deepseek.com</a>
+          </div>
         </div>
-        <div class="muted" id="obStatus" style="display:block;margin-top:6px;min-height:16px"></div>
+        <div class="ob-step">
+          <div class="ob-num">2</div>
+          <div class="ob-body">
+            <div class="ob-title">创建一个 API Key</div>
+            <div class="ob-desc">左侧「API keys」→ 创建 → 复制（只显示一次，以 sk- 开头）。</div>
+            <a class="ob-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">→ 直接去创建 Key</a>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-num">3</div>
+          <div class="ob-body">
+            <div class="ob-title">粘贴到下面并测试</div>
+            <div class="row" style="margin-top:6px">
+              <input type="text" id="obKey" placeholder="sk-xxxxxxxxxxxxxxxx" style="flex:1;min-width:220px">
+              <button id="obTest">测试连接</button>
+            </div>
+            <div class="muted" id="obStatus" style="display:block;margin-top:6px;min-height:16px"></div>
+          </div>
+        </div>
+        <details class="ob-adv">
+          <summary>高级：改接口地址 / 模型名（用别家的也在这里改）</summary>
+          <div class="field" style="margin-top:10px">
+            <label>Base URL</label>
+            <input type="text" id="obBase" style="width:100%" placeholder="https://api.deepseek.com/v1">
+          </div>
+          <div class="field">
+            <label>模型名</label>
+            <input type="text" id="obModel" style="width:100%" placeholder="deepseek-flash">
+          </div>
+          <div class="muted">任何 OpenAI 兼容接口都行。</div>
+        </details>
+        <div class="row" style="margin-top:12px">
+          <button id="obSave" class="primary" style="flex:1">保存并切换到云端</button>
+        </div>
       </div>
-    </div>
-
-    <details class="ob-adv">
-      <summary>高级：改接口地址 / 模型名（用别家的也在这里改）</summary>
-      <div class="field" style="margin-top:10px">
-        <label>Base URL</label>
-        <input type="text" id="obBase" style="width:100%" placeholder="https://api.deepseek.com/v1">
-      </div>
-      <div class="field">
-        <label>模型名</label>
-        <input type="text" id="obModel" style="width:100%" placeholder="deepseek-flash">
-      </div>
-      <div class="muted">任何 OpenAI 兼容接口都行：把 Base URL 换成别家、模型名换成对应名字即可。</div>
     </details>
 
-    <div class="ob-faq">
-      <div><b>多少钱？</b>按 token 计费。一局游戏通常几分到几毛钱，DeepSeek 属于便宜的。</div>
-      <div><b>安全吗？</b>Key 只存在你自己浏览器的 localStorage，不会上传到任何服务器（除了你填的那个 AI 服务商）。</div>
-      <div><b>能换吗？</b>随时点顶部「⚙ 模型设置」改 Key、换模型。</div>
-    </div>
+    <details id="helpLocal" class="help-sec">
+      <summary>🖥 用本地模型（免费，用自己的显卡）</summary>
+      <div class="help-body">
+        <div class="ob-step">
+          <div class="ob-num">1</div>
+          <div class="ob-body">
+            <div class="ob-title">装 Ollama（Windows 版）</div>
+            <a class="ob-link" href="https://ollama.com/download" target="_blank" rel="noopener">→ ollama.com/download</a>
+            <div class="ob-desc">装完右下角会出现小羊驼图标。</div>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-num">2</div>
+          <div class="ob-body">
+            <div class="ob-title">拉一个模型</div>
+            <div class="ob-desc">打开命令行，任选一个：</div>
+            <pre class="ob-code">ollama pull qwen2.5:7b        # 7B，4~6GB 显存，轻快
+ollama pull gemma4:12b        # 12B，约 8GB 显存，质量更好</pre>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-num">3</div>
+          <div class="ob-body">
+            <div class="ob-title">地址填对，点「🖥 本地」</div>
+            <div class="ob-desc">默认 <code>http://127.0.0.1:11434</code>，一般不用改。点了还连不上，通常是：</div>
+            <ul class="ob-ul">
+              <li>Ollama 没在运行（看托盘图标）</li>
+              <li>模型没下完（命令行跑 <code>ollama list</code> 确认）</li>
+              <li>线上网页连本地：需要在便携包里跑一次 <b>允许网页用本地模型.bat</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </details>
 
-    <div class="row" style="margin-top:16px">
-      <button id="obSave" class="primary" style="flex:1">保存并开始</button>
-      <button id="obCancel">稍后再说</button>
+    <details id="helpLibrary" class="help-sec">
+      <summary>📚 作品库：把小说/动漫做成世界观</summary>
+      <div class="help-body">
+        <div class="ob-step">
+          <div class="ob-num">1</div>
+          <div class="ob-body">
+            <div class="ob-title">新建故事</div>
+            <div class="ob-desc">顶部「📚 作品库」→「＋ 新建故事」→ 填标题（封面可留空，会自动生成渐变）。</div>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-num">2</div>
+          <div class="ob-body">
+            <div class="ob-title">两种提炼方式</div>
+            <ul class="ob-ul">
+              <li><b>🔍 联网查资料并提炼</b>：只填标题，AI 自己拟检索词、搜资料、概括</li>
+              <li><b>✨ 用简介提炼</b>：你把简介/原文贴进「简介」，再提炼</li>
+            </ul>
+            <div class="ob-desc">线上版要联网检索，需要开着本机便携版，或在 ⚙ 里配「检索代理」。</div>
+          </div>
+        </div>
+        <div class="ob-step">
+          <div class="ob-num">3</div>
+          <div class="ob-body">
+            <div class="ob-title">点「▶ 开始」进游戏</div>
+            <div class="ob-desc">故事会以「作品导入」模式开局，设定（canon）在每一回合都生效。</div>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details id="helpFaq" class="help-sec">
+      <summary>❔ 常见问题</summary>
+      <div class="help-body">
+        <div class="ob-faq">
+          <div><b>多少钱？</b>按 token 计费，一局通常几分到几毛钱，DeepSeek 属于便宜的。</div>
+          <div><b>Key 安全吗？</b>只存在你浏览器的 localStorage，除了你填的 AI 服务商，不上传任何地方。</div>
+          <div><b>模型选哪个？</b>云端选 <code>deepseek-flash</code>（快、便宜）；本地 8GB 显存选 7B/12B，16GB 可上 27B。</div>
+          <div><b>存档在哪？</b>浏览器本地。顶部「存档」有 1 个自动槽 + 4 个手动槽；换电脑用「导出/导入」。</div>
+          <div><b>玩久了右边太长？</b>点侧栏顶部「▴ 收起全部」，或点每张卡片标题折叠。</div>
+          <div><b>语音怎么用？</b>顶部「🔊 语音」打开，🎭 里可以给每个角色分配不同音色。</div>
+        </div>
+      </div>
+    </details>
+
+    <div class="row" style="margin-top:14px">
+      <button id="obCancel" style="flex:1">关闭</button>
     </div>
   </div>
 </div>
+
 <div id="toast"></div>
 
 <script>
@@ -4354,6 +4429,17 @@ function collapseAllCards(v) {
 }
 
 /* ===== 云端新手引导 ===== */
+/* ===== 教程/帮助面板 ===== */
+function openHelp(secId) {
+  const box = $("helpOverlay");
+  if (!box) return;
+  box.classList.remove("hidden");
+  if (secId) {
+    document.querySelectorAll("#helpOverlay .help-sec").forEach(s => { s.open = (s.id === secId); });
+    const el = $(secId);
+    if (el) setTimeout(() => { try { el.scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { } }, 80);
+  }
+}
 function openCloudOnboard() {
   const c = S.settings.cloud || {};
   $("obBase").value = c.base || "https://api.deepseek.com/v1";
@@ -4361,7 +4447,7 @@ function openCloudOnboard() {
   $("obModel").value = c.model || "deepseek-flash";
   const st = $("obStatus");
   if (st) { st.textContent = ""; st.style.color = ""; }
-  $("cloudOnboard").classList.remove("hidden");
+  openHelp("helpCloud");
 }
 
 async function testOnboardKey() {
@@ -4404,7 +4490,7 @@ function saveCloudOnboard() {
   persistSettings();
   syncProviderSeg(); syncModelPill(); syncWebButton();
   loadModels();
-  $("cloudOnboard").classList.add("hidden");
+  $("helpOverlay").classList.add("hidden");
   toast("已切换到云端：" + model + "。现在可以点「新故事」开始了", 7000);
 }
 
@@ -4480,6 +4566,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   /* ---- 设置面板 ---- */
+  $("btnHelp").onclick = () => openHelp("helpCloud");
   $("btnSettings").onclick = openSettings;
   $("btnCloseSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
   $("btnCancelSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
@@ -4592,11 +4679,11 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnEdSave").onclick = saveStoryFromEditor;
   $("btnEdAi").onclick = editorAiExtract;
   $("btnEdSearch").onclick = editorAiSearchExtract;
-  $("obClose").onclick = () => $("cloudOnboard").classList.add("hidden");
-  $("obCancel").onclick = () => $("cloudOnboard").classList.add("hidden");
+  $("obClose").onclick = () => $("helpOverlay").classList.add("hidden");
+  $("obCancel").onclick = () => $("helpOverlay").classList.add("hidden");
   $("obTest").onclick = testOnboardKey;
   $("obSave").onclick = saveCloudOnboard;
-  $("cloudOnboard").addEventListener("click", (e) => { if (e.target.id === "cloudOnboard") $("cloudOnboard").classList.add("hidden"); });
+  $("helpOverlay").addEventListener("click", (e) => { if (e.target.id === "helpOverlay") $("helpOverlay").classList.add("hidden"); });
 
   $("btnTestProxy").onclick = async () => {
     const st = $("proxyStatus");
