@@ -83,7 +83,14 @@
   #btnPanelToggle.floating{position:fixed; right:12px; bottom:12px; z-index:40; background:#232936;
     border:1px solid var(--accent); color:var(--accent); box-shadow:0 4px 14px rgba(0,0,0,.55)}
   .choice.gpsel{outline:2px solid var(--accent); outline-offset:2px; transform:translateX(3px)}
-  .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
+  .settings-btn{border-color:#7a6238; color:#f0d9a8; font-weight:600;
+    background:linear-gradient(180deg,#33291a,#241e15);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.3)}
+  .settings-btn:hover{border-color:var(--accent); color:#fff2cf;
+    background:linear-gradient(180deg,#3d3120,#2a2318)}
+  .settings-btn.warn{border-color:#c8553d; color:#ffb3a6; animation:pulseWarn 1.7s infinite}
+  @keyframes pulseWarn{0%,100%{box-shadow:0 0 0 0 rgba(200,85,61,.55)}50%{box-shadow:0 0 0 7px rgba(200,85,61,0)}}
+  @media (max-width:900px){ .settings-btn{padding:4px 7px; font-size:11.5px} }  .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
   .prov-seg .seg-btn{border:0; border-radius:0; padding:5px 10px; font-size:12.5px; background:transparent;
     color:var(--dim); white-space:nowrap}
   .prov-seg .seg-btn + .seg-btn{border-left:1px solid var(--line)}
@@ -102,7 +109,14 @@
   .model-pill select option{background:#1b1815; color:var(--text)}
   .mp-badge{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#d8a657; flex:0 0 auto}
   @media (max-width:900px){
-    .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
+    .settings-btn{border-color:#7a6238; color:#f0d9a8; font-weight:600;
+    background:linear-gradient(180deg,#33291a,#241e15);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.3)}
+  .settings-btn:hover{border-color:var(--accent); color:#fff2cf;
+    background:linear-gradient(180deg,#3d3120,#2a2318)}
+  .settings-btn.warn{border-color:#c8553d; color:#ffb3a6; animation:pulseWarn 1.7s infinite}
+  @keyframes pulseWarn{0%,100%{box-shadow:0 0 0 0 rgba(200,85,61,.55)}50%{box-shadow:0 0 0 7px rgba(200,85,61,0)}}
+  @media (max-width:900px){ .settings-btn{padding:4px 7px; font-size:11.5px} }  .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
   .prov-seg .seg-btn{border:0; border-radius:0; padding:5px 10px; font-size:12.5px; background:transparent;
     color:var(--dim); white-space:nowrap}
   .prov-seg .seg-btn + .seg-btn{border-left:1px solid var(--line)}
@@ -153,7 +167,14 @@
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #storyEditor.hidden{display:none}
   @media (max-width:900px){
-    .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
+    .settings-btn{border-color:#7a6238; color:#f0d9a8; font-weight:600;
+    background:linear-gradient(180deg,#33291a,#241e15);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.3)}
+  .settings-btn:hover{border-color:var(--accent); color:#fff2cf;
+    background:linear-gradient(180deg,#3d3120,#2a2318)}
+  .settings-btn.warn{border-color:#c8553d; color:#ffb3a6; animation:pulseWarn 1.7s infinite}
+  @keyframes pulseWarn{0%,100%{box-shadow:0 0 0 0 rgba(200,85,61,.55)}50%{box-shadow:0 0 0 7px rgba(200,85,61,0)}}
+  @media (max-width:900px){ .settings-btn{padding:4px 7px; font-size:11.5px} }  .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
   .prov-seg .seg-btn{border:0; border-radius:0; padding:5px 10px; font-size:12.5px; background:transparent;
     color:var(--dim); white-space:nowrap}
   .prov-seg .seg-btn + .seg-btn{border-left:1px solid var(--line)}
@@ -172,7 +193,14 @@
   .model-pill select option{background:#1b1815; color:var(--text)}
   .mp-badge{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#d8a657; flex:0 0 auto}
   @media (max-width:900px){
-    .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
+    .settings-btn{border-color:#7a6238; color:#f0d9a8; font-weight:600;
+    background:linear-gradient(180deg,#33291a,#241e15);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.3)}
+  .settings-btn:hover{border-color:var(--accent); color:#fff2cf;
+    background:linear-gradient(180deg,#3d3120,#2a2318)}
+  .settings-btn.warn{border-color:#c8553d; color:#ffb3a6; animation:pulseWarn 1.7s infinite}
+  @keyframes pulseWarn{0%,100%{box-shadow:0 0 0 0 rgba(200,85,61,.55)}50%{box-shadow:0 0 0 7px rgba(200,85,61,0)}}
+  @media (max-width:900px){ .settings-btn{padding:4px 7px; font-size:11.5px} }  .prov-seg{display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:#171a21}
   .prov-seg .seg-btn{border:0; border-radius:0; padding:5px 10px; font-size:12.5px; background:transparent;
     color:var(--dim); white-space:nowrap}
   .prov-seg .seg-btn + .seg-btn{border-left:1px solid var(--line)}
@@ -298,6 +326,7 @@
     <select id="model" title="选择模型"></select>
     <span class="mp-badge" id="mpBadge">本地</span>
   </div>
+  <button id="btnSettings" class="settings-btn" title="模型设置：本地 Ollama / 云端 API（地址、Key、模型名）">⚙ 模型设置</button>
   <label class="muted">温度</label>
   <input type="number" id="temp" value="0.95" min="0" max="1.6" step="0.05" style="width:62px">
   <label class="muted">上下文</label>
@@ -321,7 +350,6 @@
   <button id="btnVoiceCfg" title="角色语音设置">🎭</button>
   <button id="btnReload" title="强制刷新页面并接着上次的故事">🔄 重新加载</button>
   <button id="btnWeb" title="联网检索（百度）">🌐 联网</button>
-  <button id="btnSettings" title="模型设置">⚙</button>
   <input type="file" id="fileImport" accept=".json" hidden>
 </header>
 
@@ -4014,6 +4042,8 @@ function syncModelPill() {
     dot.style.boxShadow = "0 0 8px " + (cloud ? "#b08fca" : "#6fb1a0");
   }
   if (pill) pill.title = cloud ? ("当前：云端 " + (S.settings.cloud.model || "未配置")) : "当前：本地 Ollama";
+  const sb = $("btnSettings");
+  if (sb) sb.classList.toggle("warn", cloud && !(S.settings.cloud && S.settings.cloud.key));
 }
 
 /* ===== 顶部 本地/云端 分段按钮 ===== */
