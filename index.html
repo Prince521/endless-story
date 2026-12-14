@@ -83,7 +83,21 @@
   #btnPanelToggle.floating{position:fixed; right:12px; bottom:12px; z-index:40; background:#232936;
     border:1px solid var(--accent); color:var(--accent); box-shadow:0 4px 14px rgba(0,0,0,.55)}
   .choice.gpsel{outline:2px solid var(--accent); outline-offset:2px; transform:translateX(3px)}
-  #libraryOverlay{position:fixed; inset:0; background:#0b0d11; z-index:70; overflow-y:auto; padding:24px}
+  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
+  #slotsOverlay.hidden{display:none}
+  .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
+    border-radius:10px; background:var(--panel2); margin-bottom:8px}
+  .slot-main{flex:1; min-width:0}
+  .slot-name{font-size:13px; color:var(--accent)}
+  .slot-meta{font-size:12px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .slot-btns{display:flex; gap:6px}
+  .slot-btns button{font-size:12px; padding:4px 9px}
+  .logbox{margin-top:6px; max-height:150px; overflow-y:auto; font-size:12px}
+  .logrow{display:flex; gap:8px; padding:2px 0; color:#c9d3e2; border-bottom:1px dashed #232936}
+  .logturn{color:var(--dim); min-width:56px}
+  .logrow .up{color:#8fb37a}
+  .logrow .down{color:#d1685c}  #libraryOverlay{position:fixed; inset:0; background:#0b0d11; z-index:70; overflow-y:auto; padding:24px}
   #libraryOverlay.hidden{display:none}
   .lib-wrap{max-width:1180px; margin:0 auto}
   .lib-head{display:flex; align-items:center; gap:10px; margin-bottom:18px; flex-wrap:wrap}
@@ -109,7 +123,21 @@
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #storyEditor.hidden{display:none}
   @media (max-width:900px){
-    #libraryOverlay{padding:14px}
+    #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
+  #slotsOverlay.hidden{display:none}
+  .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
+    border-radius:10px; background:var(--panel2); margin-bottom:8px}
+  .slot-main{flex:1; min-width:0}
+  .slot-name{font-size:13px; color:var(--accent)}
+  .slot-meta{font-size:12px; color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .slot-btns{display:flex; gap:6px}
+  .slot-btns button{font-size:12px; padding:4px 9px}
+  .logbox{margin-top:6px; max-height:150px; overflow-y:auto; font-size:12px}
+  .logrow{display:flex; gap:8px; padding:2px 0; color:#c9d3e2; border-bottom:1px dashed #232936}
+  .logturn{color:var(--dim); min-width:56px}
+  .logrow .up{color:#8fb37a}
+  .logrow .down{color:#d1685c}  #libraryOverlay{padding:14px}
     .lib-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
     .lib-emoji{font-size:32px}
     .lib-foot button{font-size:11px}
@@ -268,6 +296,12 @@
     </div>
 
     <div class="card">
+      <h3>数值变化 <span class="mini"><span id="vTrend"></span></span></h3>
+      <div id="hpSpark"></div>
+      <div id="statLog" class="logbox"></div>
+    </div>
+
+    <div class="card">
       <h3>进度 <span class="mini"><span class="badge" id="vMode">连载</span></span></h3>
       <div class="kv"><span>章节</span><span id="vChapter">—</span></div>
       <div class="kv"><span>回合</span><span id="vTurn">0</span></div>
@@ -296,6 +330,15 @@
       <div class="tab" data-mode="random">🎲 随机生成</div>
       <div class="tab" data-mode="custom">🛠 详细设定</div>
       <div class="tab" data-mode="work">📖 作品导入</div>
+    </div>
+
+    <div class="field" style="margin:2px 0 14px">
+      <label>玩家设定（可选，但填了更入戏——会注入每一回合）</label>
+      <div class="row">
+        <input type="text" id="plName" placeholder="名字，如：林越" style="flex:1;min-width:120px">
+        <input type="text" id="plIdentity" placeholder="身份，如：落魄剑客" style="flex:1;min-width:120px">
+      </div>
+      <input type="text" id="plBackground" placeholder="一句背景，如：背负血仇，隐居在小镇" style="width:100%;margin-top:6px">
     </div>
 
     <div id="panePremise">
@@ -556,6 +599,21 @@
     <div class="row">
       <button id="btnEdSave" class="primary" style="flex:1">保存</button>
       <button id="btnEdCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="slotsOverlay" class="hidden">
+  <div class="modal">
+    <button id="btnSlotsClose" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2>存档 / 读档</h2>
+    <p class="sub">「自动存档」每回合覆盖；另外 4 个槽可以手动存不同分支。</p>
+    <div id="slotsList"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnSlotsExport">导出当前进度</button>
+      <button id="btnSlotsImport">导入进度文件</button>
+      <input type="file" id="fileSlotsImport" accept=".json" hidden>
+      <button id="btnSlotsClose2" class="primary" style="flex:1">关闭</button>
     </div>
   </div>
 </div>
@@ -1131,6 +1189,7 @@ const STYLE_TEXT = {
 const S = {
   mode: "premise", premise: "", tendency: "none", tags: [], weights: {}, customPacks: {},
   workCanon: "", workName: "", fidelity: "loose", world: "", hero: "", tone: "", twist: "",
+  player: { name: "", identity: "", background: "" }, log: [],
   customText: "", customOpen: "",
   difficulty: "normal", style: "standard",
   title: "", chapter: 1, chapterTitle: "",
@@ -1894,6 +1953,7 @@ function snapshot() {
 
 async function startGame() {
   S.mode = document.querySelector(".tab.on").dataset.mode;
+  S.player = readPlayerForm();
   S.premise = $("premiseText").value;
   S.customText = $("customText").value;
   S.customOpen = $("customOpen").value;
@@ -2088,7 +2148,7 @@ function payload() {
     history: S.history, choices: S.choices, ending: S.ending,
     difficulty: S.difficulty, style: S.style, mode: S.mode,
     world: S.world, hero: S.hero, tone: S.tone, twist: S.twist,
-    customText: S.customText, customOpen: S.customOpen, premise: S.premise, tendency: S.tendency, tags: S.tags, weights: S.weights, workCanon: S.workCanon, workName: S.workName, fidelity: S.fidelity,
+    customText: S.customText, customOpen: S.customOpen, premise: S.premise, tendency: S.tendency, tags: S.tags, weights: S.weights, workCanon: S.workCanon, workName: S.workName, fidelity: S.fidelity, player: S.player, log: S.log,
     usedRescue: !!S.usedRescue,
     model: $("model").value, ts: Date.now()
   };
@@ -2126,7 +2186,7 @@ function restore(d) {
     facts: d.facts || [], history: d.history || [], choices: d.choices || [], ending: !!d.ending,
     difficulty: d.difficulty || "normal", style: d.style || "standard", mode: d.mode || "random",
     world: d.world || "", hero: d.hero || "", tone: d.tone || "", twist: d.twist || "",
-    customText: d.customText || "", customOpen: d.customOpen || "", premise: d.premise || "", tendency: d.tendency || "none", tags: Array.isArray(d.tags) ? d.tags : [], weights: (d.weights && typeof d.weights === "object") ? d.weights : {}, workCanon: d.workCanon || "", workName: d.workName || "", fidelity: d.fidelity || "loose",
+    customText: d.customText || "", customOpen: d.customOpen || "", premise: d.premise || "", tendency: d.tendency || "none", tags: Array.isArray(d.tags) ? d.tags : [], weights: (d.weights && typeof d.weights === "object") ? d.weights : {}, workCanon: d.workCanon || "", player: d.player || { name: "", identity: "", background: "" }, log: Array.isArray(d.log) ? d.log : [], workName: d.workName || "", fidelity: d.fidelity || "loose",
     usedRescue: !!d.usedRescue, snapshot: null
   });
   if (d.model) $("model").value = d.model;
@@ -3611,6 +3671,206 @@ function libImport(file) {
   rd.readAsText(file);
 }
 
+/* ===== P0：玩家设定 / 多存档槽 / 数值变化记录 ===== */
+
+/* ---------- 1. 玩家设定（注入每一回合的提示词） ---------- */
+function playerBlock() {
+  const p = S.player || {};
+  const seg = [];
+  if (p.name) seg.push("名字：" + p.name);
+  if (p.identity) seg.push("身份：" + p.identity);
+  if (p.background) seg.push("背景：" + p.background);
+  if (!seg.length) return "";
+  return "\n【玩家设定】" + seg.join("；") + "\n（叙述中直接用这个设定称呼主角，不要写成“一个年轻人”“你”这类模糊说法）";
+}
+
+function stateLineBase() {
+  const s = S.state;
+  const rel = Object.entries(s.relations || {}).map(([k, v]) => k + (typeof v === "number" ? " " + (v > 0 ? "+" : "") + v : " " + v)).join("，");
+  const danger = (s.hp <= 30 || s.sanity <= 30)
+    ? "\n【危险】生命/理智已接近极限：本回合必须出现明确的身体或心理危机信号，并且至少有一个「脱离危险」的选项。若归零请写结局。"
+    : "";
+  return `【当前状态】生命 ${s.hp}/100｜理智 ${s.sanity}/100｜金钱 ${s.gold}｜地点：${s.location || "未知"}｜第 ${s.day} 天｜物品：${s.items.length ? s.items.join("、") : "无"}｜标记：${s.flags.length ? s.flags.slice(-8).join("、") : "无"}${rel ? "｜关系：" + rel : ""}｜第 ${S.chapter} 章｜回合 ${S.turn}${danger}`;
+}
+function stateLine() { return stateLineBase() + playerBlock(); }
+
+function readPlayerForm() {
+  const g = (id) => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
+  return { name: g("plName"), identity: g("plIdentity"), background: g("plBackground") };
+}
+function fillPlayerForm() {
+  const p = S.player || {};
+  if ($("plName")) $("plName").value = p.name || "";
+  if ($("plIdentity")) $("plIdentity").value = p.identity || "";
+  if ($("plBackground")) $("plBackground").value = p.background || "";
+}
+
+/* ---------- 3. 数值变化记录 ---------- */
+function logStatChange(before, after, deltaObj) {
+  const d = {
+    turn: S.turn,
+    chapter: S.chapter,
+    hp: after.hp - before.hp,
+    san: after.sanity - before.sanity,
+    gold: after.gold - before.gold,
+    items: (deltaObj && Array.isArray(deltaObj.items_add)) ? deltaObj.items_add.length : 0
+  };
+  if (!d.hp && !d.san && !d.gold && !d.items) return;
+  S.log = S.log || [];
+  S.log.push(d);
+  if (S.log.length > 300) S.log = S.log.slice(-300);
+}
+
+function renderLog() {
+  const box = $("statLog");
+  if (!box) return;
+  const list = (S.log || []).slice(-14).reverse();
+  if (!list.length) { box.innerHTML = '<span class="muted">还没有变化</span>'; }
+  else {
+    box.innerHTML = list.map(d => {
+      const parts = [];
+      if (d.hp) parts.push(`<span class="${d.hp > 0 ? 'up' : 'down'}">生命 ${d.hp > 0 ? '+' : ''}${d.hp}</span>`);
+      if (d.san) parts.push(`<span class="${d.san > 0 ? 'up' : 'down'}">理智 ${d.san > 0 ? '+' : ''}${d.san}</span>`);
+      if (d.gold) parts.push(`<span class="${d.gold > 0 ? 'up' : 'down'}">金钱 ${d.gold > 0 ? '+' : ''}${d.gold}</span>`);
+      if (d.items) parts.push(`<span class="up">物品 +${d.items}</span>`);
+      return `<div class="logrow"><span class="logturn">第${d.turn}回合</span>${parts.join(" ")}</div>`;
+    }).join("");
+  }
+  renderSparkline();
+}
+
+/* 生命曲线（最近 40 回合） */
+function renderSparkline() {
+  const box = $("hpSpark");
+  if (!box) return;
+  const pts = [];
+  // 从变化记录反推生命值（起点 100）
+  let hp = 100;
+  const seq = [hp];
+  for (const d of (S.log || [])) { hp = Math.max(0, Math.min(100, hp + d.hp)); seq.push(hp); }
+  const arr = seq.slice(-41);
+  if (arr.length < 2) { box.innerHTML = ""; return; }
+  const w = 100, h = 26;
+  const step = w / (arr.length - 1);
+  const path = arr.map((v, i) => `${(i * step).toFixed(1)},${(h - v / 100 * h).toFixed(1)}`).join(" ");
+  box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="width:100%;height:26px;display:block">
+    <polyline points="${path}" fill="none" stroke="#e0b464" stroke-width="1.2" vector-effect="non-scaling-stroke" opacity=".85"/>
+  </svg>`;
+}
+
+/* ---------- 2. 多存档槽 ---------- */
+const SLOTS_KEY = "storysim_saves_v2";
+const SLOT_COUNT = 4;
+
+function slotsLoad() {
+  try { const a = JSON.parse(localStorage.getItem(SLOTS_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function slotsSave(list) { try { localStorage.setItem(SLOTS_KEY, JSON.stringify(list)); } catch (e) { toast("存档空间不足"); } }
+
+function saveToSlot(id) {
+  const list = slotsLoad();
+  const slot = {
+    id,
+    ts: Date.now(),
+    meta: { title: S.title || "未命名", chapter: S.chapter || 1, turn: S.turn || 0, mode: S.mode },
+    data: JSON.parse(JSON.stringify(payload()))
+  };
+  const i = list.findIndex(s => s.id === id);
+  if (i >= 0) list[i] = slot; else list.push(slot);
+  slotsSave(list);
+  toast("已存入「" + slot.meta.title + " · 第" + slot.meta.chapter + "章」");
+  renderSlots();
+}
+function loadFromSlot(id) {
+  const s = slotsLoad().find(x => x.id === id);
+  if (!s) { toast("这个槽是空的"); return; }
+  restore(s.data);
+  fillPlayerForm();
+  $("slotsOverlay").classList.add("hidden");
+  toast("已读取：" + s.meta.title);
+}
+function deleteSlot(id) {
+  const s = slotsLoad().find(x => x.id === id);
+  if (!s) return;
+  if (!confirm("删除存档「" + s.meta.title + " · 第" + s.meta.chapter + "章」？")) return;
+  slotsSave(slotsLoad().filter(x => x.id !== id));
+  renderSlots();
+}
+
+function slotName(id) {
+  if (id === "auto") return "自动存档";
+  return "存档位 " + id;
+}
+
+function renderSlots() {
+  const box = $("slotsList");
+  if (!box) return;
+  const list = slotsLoad();
+  const ids = ["auto", "1", "2", "3", "4"];
+  box.innerHTML = ids.map(id => {
+    const s = list.find(x => x.id === id);
+    const when = s ? new Date(s.ts).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+    return `<div class="slot">
+      <div class="slot-main">
+        <div class="slot-name">${slotName(id)}</div>
+        <div class="slot-meta">${s ? esc(s.meta.title) + " · 第" + s.meta.chapter + "章 · 回合" + s.meta.turn + " · " + when : "（空）"}</div>
+      </div>
+      <div class="slot-btns">
+        <button data-save="${id}">保存</button>
+        <button data-load="${id}" ${s ? "" : "disabled"}>读取</button>
+        <button data-del="${id}" ${s ? "" : "disabled"}>删除</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  box.querySelectorAll("[data-save]").forEach(b => b.onclick = () => {
+    if (!S.history || !S.history.length) { toast("还没有进行中的故事"); return; }
+    saveToSlot(b.dataset.save);
+  });
+  box.querySelectorAll("[data-load]").forEach(b => b.onclick = () => loadFromSlot(b.dataset.load));
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => deleteSlot(b.dataset.del));
+}
+
+function openSlots() {
+  renderSlots();
+  $("slotsOverlay").classList.remove("hidden");
+}
+
+/* 自动存档同时写入 auto 槽，便于"读档"看到 */
+function autosaveToSlot() {
+  try {
+    if (!S.history || !S.history.length) return;
+    const list = slotsLoad();
+    const slot = {
+      id: "auto",
+      ts: Date.now(),
+      meta: { title: S.title || "未命名", chapter: S.chapter || 1, turn: S.turn || 0, mode: S.mode },
+      data: JSON.parse(JSON.stringify(payload()))
+    };
+    const i = list.findIndex(s => s.id === "auto");
+    if (i >= 0) list[i] = slot; else list.push(slot);
+    slotsSave(list);
+  } catch (e) { }
+}
+
+/* ===== P0 接线：日志、自动存档、存档面板 ===== */
+function applyDelta(d, r) {
+  const b = { hp: S.state.hp, sanity: S.state.sanity, gold: S.state.gold };
+  try { applyDeltaInner(d, r); }
+  catch (e) { console.warn("applyDelta 跳过异常字段:", e.message); return; }
+  const a = { hp: S.state.hp, sanity: S.state.sanity, gold: S.state.gold };
+  let nd = d;
+  try { nd = normDelta(d); } catch (e) { }
+  logStatChange(b, a, nd);
+  renderLog();
+}
+
+function autosave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(payload())); } catch (e) { }
+  autosaveToSlot();
+}
+function save() { openSlots(); }
+function load() { openSlots(); }
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -3762,6 +4022,24 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   /* ---- 作品库 ---- */
   S.library = libLoad();
+  /* ---- P0 接线 ---- */
+  fillPlayerForm();
+  renderLog();
+  $("btnSlotsClose").onclick = () => $("slotsOverlay").classList.add("hidden");
+  $("btnSlotsClose2").onclick = () => $("slotsOverlay").classList.add("hidden");
+  $("slotsOverlay").addEventListener("click", (e) => { if (e.target.id === "slotsOverlay") $("slotsOverlay").classList.add("hidden"); });
+  $("btnSlotsExport").onclick = exportJSON;
+  $("btnSlotsImport").onclick = () => $("fileSlotsImport").click();
+  $("fileSlotsImport").onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try { restore(JSON.parse(rd.result)); fillPlayerForm(); renderLog(); $("slotsOverlay").classList.add("hidden"); toast("已导入进度"); }
+      catch (err) { toast("导入失败：" + err.message); }
+    };
+    rd.readAsText(f); e.target.value = "";
+  };
+
   $("btnLibrary").onclick = openLibrary;
   $("btnLibClose").onclick = () => $("libraryOverlay").classList.add("hidden");
   $("btnLibNew").onclick = () => openStoryEditor("");
@@ -3798,6 +4076,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") {
       const so = $("settingsOverlay");
       if (so && !so.classList.contains("hidden")) { so.classList.add("hidden"); return; }
+      const sl = $("slotsOverlay");
+      if (sl && !sl.classList.contains("hidden")) { sl.classList.add("hidden"); return; }
       const ed = $("storyEditor");
       if (ed && !ed.classList.contains("hidden")) { closeStoryEditor(); return; }
       const lo = $("libraryOverlay");
