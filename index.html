@@ -621,8 +621,23 @@
 
     <div id="paneLocal">
       <div class="field">
+        <label>本地引擎</label>
+        <select id="localEngine" style="width:100%">
+          <option value="auto">自动检测（先 Ollama，再 llama.cpp）</option>
+          <option value="ollama">Ollama</option>
+          <option value="llamacpp">llama.cpp（llama-server）</option>
+        </select>
+      </div>
+      <div class="field">
         <label>Ollama 地址</label>
         <input type="text" id="ollamaBase" style="width:100%" placeholder="http://127.0.0.1:11434">
+      </div>
+      <div class="field">
+        <label>llama.cpp 地址（OpenAI 兼容根地址）</label>
+        <input type="text" id="llamaBase" style="width:100%" placeholder="http://127.0.0.1:8081/v1">
+        <div class="muted" style="margin-top:4px">
+          启动示例：<code>llama-server -m 模型.gguf --port 8081 --cors</code>（注意要带 <code>--cors</code>，网页才能访问）
+        </div>
       </div>
       <p class="muted" style="margin:0 0 8px; line-height:1.7">
         线上页面（https）想用本地模型，需要两步：<br>
@@ -872,6 +887,10 @@ ollama pull gemma4:12b        # 12B，约 8GB 显存，质量更好</pre>
           <div class="ob-body">
             <div class="ob-title">地址填对，点「🖥 本地」</div>
             <div class="ob-desc">默认 <code>http://127.0.0.1:11434</code>，一般不用改。点了还连不上，通常是：</div>
+            <div class="ob-desc" style="margin-top:8px">
+              <b>也支持 llama.cpp</b>：用 <code>llama-server -m 模型.gguf --port 8081 --cors</code> 启动，
+              然后在 ⚙ → 本地 里把「本地引擎」选 llama.cpp（或留自动检测），地址填 <code>http://127.0.0.1:8081/v1</code>。
+            </div>
             <ul class="ob-ul">
               <li>Ollama 没在运行（看托盘图标）</li>
               <li>模型没下完（命令行跑 <code>ollama list</code> 确认）</li>
@@ -1529,6 +1548,8 @@ const DEFAULT_SETTINGS = {
   cloud: { base: "https://api.deepseek.com/v1", key: "", model: "deepseek-flash" },
   web: false,
   ollamaBase: "http://127.0.0.1:11434",
+  localEngine: "auto",
+  llamaBase: "http://127.0.0.1:8080/v1",
   searchProxy: ""
 };
 function loadSettings() {
@@ -1543,6 +1564,8 @@ function loadSettings() {
       cloud: cloud,
       web: !!raw.web,
       ollamaBase: raw.ollamaBase || DEFAULT_SETTINGS.ollamaBase,
+      localEngine: raw.localEngine || "auto",
+      llamaBase: raw.llamaBase || DEFAULT_SETTINGS.llamaBase,
       searchProxy: raw.searchProxy || ""
     };
   } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
@@ -1857,10 +1880,18 @@ async function callModel(messages, opts = {}) {
       throw new Error("云端返回空内容（可能是思考型模型把 token 用完了；可换 deepseek-chat 或调大输出）");
     }
   } else {
-    // ---------- 本地：Ollama ----------
+    // ---------- 本地：Ollama / llama.cpp ----------
     if (!backendAvailable()) {
-      throw new Error("当前是托管/本机文件方式打开，连不上本地 Ollama。请改用云端 API（⚙ 里填 Key），或在电脑上启动服务器后用它的地址打开");
+      throw new Error("当前是托管/本机文件方式打开，连不上本地模型。请改用云端 API（⚙ 里填 Key），或在电脑上启动服务器后用它的地址打开");
     }
+    const engine = await detectLocalEngine();
+    S._localEngine = engine;
+    if (engine === "llamacpp") {
+      const out = await llamaChat(messages, { predict, temperature });
+      text = out.content || "";
+      tokens = out.tokens || 0;
+      if (!text.trim()) throw new Error("llama.cpp 返回了空内容（可试着调大输出上限）");
+    } else {
     const model = $("model").value;
     if (!model) throw new Error("没有可用模型");
     const payload = {
@@ -1879,6 +1910,7 @@ async function callModel(messages, opts = {}) {
     text = data?.message?.content || "";
     if (!text.trim() && data?.message?.thinking) text = data.message.thinking;  // 思考型模型兜底
     tokens = data?.eval_count || 0;
+    }
   }
 
   return { text, tokens, ms: (performance.now() - t0) / 1000 };
@@ -2671,16 +2703,23 @@ async function loadModels() {
   }
   sel.innerHTML = '<option value="">加载中…</option>';
   try {
-    const d = await api("/api/tags");
-    const models = (d.models || []).map(m => m.name).sort();
+    const engine = await detectLocalEngine();
+    S._localEngine = engine;
+    let models;
+    if (engine === "llamacpp") {
+      models = (await llamaModels()).sort();
+    } else {
+      const d = await api("/api/tags");
+      models = (d.models || []).map(m => m.name).sort();
+    }
     if (!models.length) { sel.innerHTML = '<option value="">没有模型</option>'; return; }
-    sel.innerHTML = models.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+    sel.innerHTML = models.map(n => `<option value="${esc(n)}">${esc(engine === "llamacpp" ? llamaShortName(n) : n)}</option>`).join("");
     const saved = localStorage.getItem("storysim_model");
     if (saved && models.includes(saved)) sel.value = saved;
     sel.onchange = () => localStorage.setItem("storysim_model", sel.value);
   } catch (e) {
-    sel.innerHTML = '<option value="">无法连接 Ollama</option>';
-    toast("无法连接 Ollama：" + e.message, 5000);
+    sel.innerHTML = '<option value="">无法连接本地模型</option>';
+    toast("无法连接本地模型：" + e.message, 6000);
   }
 }
 
@@ -2765,6 +2804,8 @@ async function detectCloudModels() {
 
 function openSettings() {
   $("ollamaBase").value = S.settings.ollamaBase || DEFAULT_SETTINGS.ollamaBase;
+  if ($("localEngine")) $("localEngine").value = S.settings.localEngine || "auto";
+  if ($("llamaBase")) $("llamaBase").value = S.settings.llamaBase || DEFAULT_SETTINGS.llamaBase;
   if ($("searchProxy")) $("searchProxy").value = S.settings.searchProxy || "";
   $("cloudBase").value = S.settings.cloud.base;
   $("cloudKey").value = S.settings.cloud.key;
@@ -4348,7 +4389,7 @@ function syncModelPill() {
     dot.style.background = cloud ? "#b08fca" : "#6fb1a0";
     dot.style.boxShadow = "0 0 8px " + (cloud ? "#b08fca" : "#6fb1a0");
   }
-  if (pill) pill.title = cloud ? ("当前：云端 " + (S.settings.cloud.model || "未配置")) : "当前：本地 Ollama";
+  if (pill) pill.title = cloud ? ("当前：云端 " + (S.settings.cloud.model || "未配置")) : ("当前：本地 " + (S._localEngine === "llamacpp" ? "llama.cpp" : "Ollama"));
   const sb = $("btnSettings");
   if (sb) sb.classList.toggle("warn", cloud && !(S.settings.cloud && S.settings.cloud.key));
 }
@@ -4380,7 +4421,7 @@ async function setProvider(p) {
   persistSettings();
   syncProviderSeg(); syncModelPill();
   loadModels();
-  toast(p === "cloud" ? "已切到云端：" + (S.settings.cloud.model || "") : "已切到本地 Ollama");
+  toast(p === "cloud" ? "已切到云端：" + (S.settings.cloud.model || "") : "已切到本地模型（" + (S.settings.localEngine === "llamacpp" ? "llama.cpp" : S.settings.localEngine === "ollama" ? "Ollama" : "自动检测") + "）");
 }
 
 /* ===== 侧栏卡片折叠 ===== */
@@ -4533,6 +4574,103 @@ function toggleAside() {
   if (!a) return;
   if (a.classList.contains("open")) closeAside(); else openAside();
 }
+/* ===== llama.cpp（llama-server）本地支持 ===== */
+function llamaBase() {
+  return String(S.settings.llamaBase || "http://127.0.0.1:8080/v1").replace(/\/+$/, "");
+}
+function llamaCandidates() {
+  const b = llamaBase();
+  const out = [b];
+  try {
+    const u = new URL(b);
+    if (u.port === "8080") out.push(b.replace(/:8080\/?/, ":8081/").replace(/\/v1\/?$/, "/v1"));
+    if (u.port === "8081") out.push(b.replace(/:8081/, ":8080"));
+  } catch (e) { }
+  return out.filter((x, i) => out.indexOf(x) === i);
+}
+async function rawFetchLocal(url, body) {
+  const init = body
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+    : { method: "GET" };
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(60000);
+  return await fetch(url, init);
+}
+
+/* 探测当前该用哪个本地引擎：auto 先 Ollama 再 llama.cpp */
+async function detectLocalEngine() {
+  const mode = S.settings.localEngine || "auto";
+  if (mode === "ollama") return "ollama";
+  if (mode === "llamacpp") return "llamacpp";
+  const c = S._engineCache;
+  if (c && (Date.now() - c.ts) < 60000) return c.engine;
+  try {
+    const base = String(S.settings.ollamaBase || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const init = {};
+    if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(1500);
+    const r = await fetch(base + "/api/tags", init);
+    if (r.ok) { S._engineCache = { engine: "ollama", ts: Date.now() }; return "ollama"; }
+  } catch (e) { }
+  for (const b of llamaCandidates()) {
+    try {
+      const init = {};
+      if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) init.signal = AbortSignal.timeout(1500);
+      const r = await fetch(b + "/models", init);
+      if (r.ok) { S._llamaActive = b; S._engineCache = { engine: "llamacpp", ts: Date.now() }; return "llamacpp"; }
+    } catch (e) { }
+  }
+  return "ollama";
+}
+
+async function llamaModels() {
+  for (const b of llamaCandidates()) {
+    try {
+      const r = await rawFetchLocal(b + "/models");
+      if (!r.ok) continue;
+      const j = await r.json();
+      const ids = (j.data || []).map(m => m.id).filter(Boolean);
+      S._llamaActive = b;
+      return ids;
+    } catch (e) { }
+  }
+  throw new Error("连不上 llama.cpp（试过 " + llamaCandidates().join(" / ") + "）。请确认 llama-server 已启动，并加 --cors");
+}
+
+function llamaShortName(id) {
+  const s = String(id || "");
+  const p = Math.max(s.lastIndexOf("\\"), s.lastIndexOf("/"));
+  return p >= 0 ? s.slice(p + 1) : s;
+}
+
+async function llamaChat(messages, opts) {
+  const model = $("model").value;
+  if (!model) throw new Error("没有可用模型（llama.cpp）");
+  const base = S._llamaActive || llamaBase();
+  const predict = opts.predict || 1400;
+  const temperature = opts.temperature != null ? opts.temperature : 0.95;
+  const body = (jsonMode) => ({
+    model,
+    messages,
+    stream: false,
+    temperature,
+    max_tokens: predict,
+    ...(jsonMode ? { response_format: { type: "json_object" } } : {})
+  });
+  let res = await rawFetchLocal(base + "/chat/completions", body(true));
+  if (!res.ok) {
+    // 有些版本/模板不支持 response_format → 关掉再试
+    res = await rawFetchLocal(base + "/chat/completions", body(false));
+  }
+  const txt = await res.text();
+  let data;
+  try { data = JSON.parse(txt); } catch (e) { throw new Error("llama.cpp 返回非 JSON：" + txt.slice(0, 160)); }
+  if (!res.ok) throw new Error((data.error && (data.error.message || data.error)) || ("HTTP " + res.status));
+  const msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+  const content = String(msg.content || "").trim()
+    || String(msg.reasoning_content || "").trim()
+    || String(msg.reasoning || "").trim();
+  return { content, tokens: (data.usage && data.usage.completion_tokens) || 0 };
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -4633,11 +4771,14 @@ document.addEventListener("DOMContentLoaded", () => {
       model: $("cloudModel").value.trim() || DEFAULT_SETTINGS.cloud.model
     };
     S.settings.ollamaBase = ($("ollamaBase") && $("ollamaBase").value.trim()) || DEFAULT_SETTINGS.ollamaBase;
+    if ($("localEngine")) S.settings.localEngine = $("localEngine").value;
+    if ($("llamaBase")) S.settings.llamaBase = $("llamaBase").value.trim() || DEFAULT_SETTINGS.llamaBase;
     if ($("searchProxy")) S.settings.searchProxy = $("searchProxy").value.trim();
     S.settings.web = $("webToggle").checked;
+    S._engineCache = null;
     persistSettings(); syncWebButton(); loadModels(); syncModelPill(); syncProviderSeg();
     $("settingsOverlay").classList.add("hidden");
-    toast(provider === "cloud" ? "已切换到云端：" + S.settings.cloud.model : "已切换到本地 Ollama");
+    toast(provider === "cloud" ? "已切换到云端：" + S.settings.cloud.model : "已切换到本地模型（" + (S.settings.localEngine === "llamacpp" ? "llama.cpp" : S.settings.localEngine === "ollama" ? "Ollama" : "自动检测") + "）");
   };
   $("btnSelfCheck").onclick = async () => {
     const st = $("selfCheckStatus");
