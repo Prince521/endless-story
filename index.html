@@ -127,7 +127,19 @@
   }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
     .model-pill select{font-size:12px; max-width:96px}
     .mp-badge{display:none}
-  }  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  }  .aside-tools{display:flex; gap:6px; margin-bottom:2px}
+  .aside-tools button{flex:1; font-size:11.5px; padding:4px 6px; color:var(--dim)}
+  .aside-tools button:hover{color:var(--accent)}
+  .card h3.clickable{cursor:pointer; user-select:none}
+  .card h3.clickable:hover{color:#f0d9a8}
+  .card-toggle{margin-left:auto; font-size:11px; color:var(--dim); transition:transform .15s; display:inline-block}
+  .card.collapsed .card-toggle{transform:rotate(-90deg)}
+  .card.collapsed .card-body{display:none}
+  .card.collapsed{padding-bottom:8px}
+  .card-body{display:flex; flex-direction:column; gap:4px}
+  #items,#flags{max-height:116px; overflow-y:auto}
+  #memoryText{max-height:120px}
+  #facts{max-height:92px; overflow-y:auto}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -211,7 +223,19 @@
   }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
     .model-pill select{font-size:12px; max-width:96px}
     .mp-badge{display:none}
-  }  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  }  .aside-tools{display:flex; gap:6px; margin-bottom:2px}
+  .aside-tools button{flex:1; font-size:11.5px; padding:4px 6px; color:var(--dim)}
+  .aside-tools button:hover{color:var(--accent)}
+  .card h3.clickable{cursor:pointer; user-select:none}
+  .card h3.clickable:hover{color:#f0d9a8}
+  .card-toggle{margin-left:auto; font-size:11px; color:var(--dim); transition:transform .15s; display:inline-block}
+  .card.collapsed .card-toggle{transform:rotate(-90deg)}
+  .card.collapsed .card-body{display:none}
+  .card.collapsed{padding-bottom:8px}
+  .card-body{display:flex; flex-direction:column; gap:4px}
+  #items,#flags{max-height:116px; overflow-y:auto}
+  #memoryText{max-height:120px}
+  #facts{max-height:92px; overflow-y:auto}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -365,7 +389,10 @@
   </section>
 
   <aside>
-    <div class="card">
+    <div class="aside-tools">
+      <button id="btnCollapseAll" title="全部收起，只看剧情">▴ 收起全部</button>
+      <button id="btnExpandAll" title="全部展开">▾ 展开全部</button>
+    </div>    <div class="card">
       <h3>状态 <span class="mini" id="vDay"></span></h3>
       <div class="stat"><span>生命</span><span id="vHp">100</span></div>
       <div class="bar"><i id="barHp" style="width:100%"></i></div>
@@ -3882,6 +3909,9 @@ function loadFromSlot(id) {
   const s = slotsLoad().find(x => x.id === id);
   if (!s) { toast("这个槽是空的"); return; }
   restore(s.data);
+  decorateSidebarCards();
+  $("btnCollapseAll").onclick = () => collapseAllCards(true);
+  $("btnExpandAll").onclick = () => collapseAllCards(false);
   fillPlayerForm();
   $("slotsOverlay").classList.add("hidden");
   toast("已读取：" + s.meta.title);
@@ -4079,6 +4109,66 @@ async function setProvider(p) {
   toast(p === "cloud" ? "已切到云端：" + (S.settings.cloud.model || "") : "已切到本地 Ollama");
 }
 
+/* ===== 侧栏卡片折叠 ===== */
+const COLLAPSE_KEY = "storysim_ui_collapsed_v1";
+
+function collapseLoad() {
+  try { return JSON.parse(localStorage.getItem(COLLAPSE_KEY) || "{}") || {}; } catch (e) { return {}; }
+}
+function collapseSave(obj) {
+  try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(obj)); } catch (e) { }
+}
+
+function decorateSidebarCards() {
+  const state = collapseLoad();
+  document.querySelectorAll("aside .card").forEach((card, idx) => {
+    if (card.dataset.decorated === "1") return;
+    card.dataset.decorated = "1";
+    const h3 = card.querySelector("h3");
+    if (!h3) return;
+    const key = "c" + idx + ":" + (h3.textContent || "").replace(/\s+/g, "").slice(0, 6);
+
+    // 把 h3 之外的内容包进 .card-body
+    const body = document.createElement("div");
+    body.className = "card-body";
+    Array.from(card.childNodes).forEach(node => {
+      if (node === h3 || (node.nodeType === 1 && node.tagName === "H3")) return;
+      body.appendChild(node);
+    });
+    card.appendChild(body);
+
+    // 折叠箭头
+    const btn = document.createElement("span");
+    btn.className = "card-toggle";
+    btn.textContent = "▾";
+    h3.appendChild(btn);
+    h3.classList.add("clickable");
+
+    const apply = (collapsed) => {
+      card.classList.toggle("collapsed", collapsed);
+      const st = collapseLoad();
+      st[key] = collapsed;
+      collapseSave(st);
+    };
+    if (state[key]) card.classList.add("collapsed");
+    h3.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest(".card-body")) return;
+      apply(!card.classList.contains("collapsed"));
+    });
+  });
+}
+
+function collapseAllCards(v) {
+  document.querySelectorAll("aside .card").forEach((card, idx) => {
+    const h3 = card.querySelector("h3");
+    const key = "c" + idx + ":" + (h3 ? (h3.textContent || "").replace(/\s+/g, "").slice(0, 6) : idx);
+    card.classList.toggle("collapsed", v);
+    const st = collapseLoad();
+    st[key] = v;
+    collapseSave(st);
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -4231,6 +4321,9 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ---- 作品库 ---- */
   S.library = libLoad();
   /* ---- P0 接线 ---- */
+  decorateSidebarCards();
+  $("btnCollapseAll").onclick = () => collapseAllCards(true);
+  $("btnExpandAll").onclick = () => collapseAllCards(false);
   fillPlayerForm();
   renderLog();
   $("btnSlotsClose").onclick = () => $("slotsOverlay").classList.add("hidden");
