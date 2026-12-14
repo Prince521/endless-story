@@ -614,6 +614,16 @@
     </div>
 
     <div class="field" style="margin-top:14px">
+      <label>检索代理地址（线上网页想联网检索时填；本地便携版不用填）</label>
+      <div class="row">
+        <input type="text" id="searchProxy" style="flex:1;min-width:200px" placeholder="https://你的worker.xxx.workers.dev">
+        <button id="btnTestProxy">测试</button>
+        <button id="btnCopyWorker" title="复制 Cloudflare Worker 源码，去 workers.dev 粘贴部署">复制 Worker 代码</button>
+      </div>
+      <span class="muted" id="proxyStatus" style="display:block;margin-top:4px"></span>
+    </div>
+
+    <div class="field" style="margin-top:14px">
       <label>联网检索</label>
       <label class="muted" style="display:flex; gap:8px; align-items:center; cursor:pointer">
         <input type="checkbox" id="webToggle"> 每回合前用百度检索资料，交给模型参考（需要网络）
@@ -1336,7 +1346,9 @@ const SETTINGS_KEY = "storysim_settings";
 const DEFAULT_SETTINGS = {
   provider: "ollama",
   cloud: { base: "https://api.deepseek.com/v1", key: "", model: "deepseek-flash" },
-  web: false
+  web: false,
+  ollamaBase: "http://127.0.0.1:11434",
+  searchProxy: ""
 };
 function loadSettings() {
   // 旧模型名迁移（deepseek-chat 已于 2026-07 停用）
@@ -1348,7 +1360,9 @@ function loadSettings() {
     return {
       provider: raw.provider === "cloud" ? "cloud" : "ollama",
       cloud: cloud,
-      web: !!raw.web
+      web: !!raw.web,
+      ollamaBase: raw.ollamaBase || DEFAULT_SETTINGS.ollamaBase,
+      searchProxy: raw.searchProxy || ""
     };
   } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
 }
@@ -2570,6 +2584,7 @@ async function detectCloudModels() {
 
 function openSettings() {
   $("ollamaBase").value = S.settings.ollamaBase || DEFAULT_SETTINGS.ollamaBase;
+  if ($("searchProxy")) $("searchProxy").value = S.settings.searchProxy || "";
   $("cloudBase").value = S.settings.cloud.base;
   $("cloudKey").value = S.settings.cloud.key;
   $("cloudModel").value = S.settings.cloud.model;
@@ -4031,6 +4046,22 @@ async function searchWorkInfo(query) {
     }
   } catch (e) { }
 
+  // ③ 用户自己配置的检索代理（Worker 等）
+  const proxy = String((S.settings && S.settings.searchProxy) || "").trim().replace(/\/+$/, "");
+  if (proxy) {
+    try {
+      const res3 = await fetch(proxy + (proxy.includes("?") ? "&" : "?") + "q=" + q + "&n=5", to(9000) ? { signal: to(9000) } : undefined);
+      if (res3.ok) {
+        const j3 = await res3.json();
+        const list = Array.isArray(j3) ? j3 : ((j3 && j3.results) || []);
+        if (list.length) {
+          const hit = { engine: (j3 && j3.engine) || "proxy", results: list, via: "检索代理" };
+          _searchCache[query] = hit; return hit;
+        }
+      }
+    } catch (e) { }
+  }
+
   return null;
 }
 
@@ -4291,6 +4322,7 @@ document.addEventListener("DOMContentLoaded", () => {
       model: $("cloudModel").value.trim() || DEFAULT_SETTINGS.cloud.model
     };
     S.settings.ollamaBase = ($("ollamaBase") && $("ollamaBase").value.trim()) || DEFAULT_SETTINGS.ollamaBase;
+    if ($("searchProxy")) S.settings.searchProxy = $("searchProxy").value.trim();
     S.settings.web = $("webToggle").checked;
     persistSettings(); syncWebButton(); loadModels(); syncModelPill(); syncProviderSeg();
     $("settingsOverlay").classList.add("hidden");
@@ -4379,6 +4411,37 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnEdSave").onclick = saveStoryFromEditor;
   $("btnEdAi").onclick = editorAiExtract;
   $("btnEdSearch").onclick = editorAiSearchExtract;
+  $("btnTestProxy").onclick = async () => {
+    const st = $("proxyStatus");
+    const base = String($("searchProxy").value || "").trim().replace(/\/+$/, "");
+    if (!base) { st.style.color = "#c8553d"; st.textContent = "先填一个地址"; return; }
+    st.style.color = ""; st.textContent = "测试中…";
+    try {
+      const u = base + (base.includes("?") ? "&" : "?") + "q=" + encodeURIComponent("武林外传") + "&n=2";
+      const r = await fetch(u);
+      const j = await r.json();
+      const list = Array.isArray(j) ? j : ((j && j.results) || []);
+      if (list.length) {
+        st.style.color = "#8fb37a";
+        st.textContent = "✔ 可用：engine=" + ((j && j.engine) || "?") + "，返回 " + list.length + " 条";
+      } else {
+        st.style.color = "#c8553d"; st.textContent = "✘ 能连上但没解析出结果";
+      }
+    } catch (e) {
+      st.style.color = "#c8553d"; st.textContent = "✘ " + ((e && e.message) || e);
+    }
+  };
+  $("btnCopyWorker").onclick = async () => {
+    try {
+      const r = await fetch("search-worker.js");
+      if (!r.ok) throw new Error("没有 search-worker.js");
+      const txt = await r.text();
+      await navigator.clipboard.writeText(txt);
+      toast("已复制 Worker 代码：去 dash.cloudflare.com → Workers → 粘贴 → 部署，把域名填到上面", 8000);
+    } catch (e) {
+      toast("复制失败：" + ((e && e.message) || e) , 6000);
+    }
+  };
   syncModelPill();
   syncProviderSeg();
   document.querySelectorAll("#provSeg [data-prov]").forEach(b => b.onclick = () => setProvider(b.dataset.prov));
