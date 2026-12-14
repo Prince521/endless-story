@@ -4065,6 +4065,18 @@ async function searchWorkInfo(query) {
   return null;
 }
 
+/* 作品库：AI 联网检索并概括 */
+async function generateSearchQueries(title) {
+  try {
+    const r = await ask([
+      { role: "system", content: '你是检索词助手。只输出一个 JSON：{"queries":["检索词1","检索词2","检索词3"]}。给 3 个中文检索词，用于搜索该作品的世界观、设定、角色名、剧情梗概。不要解释。' },
+      { role: "user", content: "作品：" + title }
+    ], { predict: 300 });
+    const qs = Array.isArray(r.queries) ? r.queries : [];
+    return qs.map(s => String(s).trim()).filter(Boolean).slice(0, 3);
+  } catch (e) { return []; }
+}
+
 async function editorAiSearchExtract() {
   const title = ($("edTitle").value || "").trim();
   if (!title) { toast("先填作品名，我才知道去搜什么"); return; }
@@ -4072,27 +4084,49 @@ async function editorAiSearchExtract() {
   const btn = $("btnEdSearch");
   const old = btn ? btn.textContent : "";
   if (btn) { btn.disabled = true; btn.textContent = "查资料中…"; }
-  st.style.color = ""; st.textContent = "① 检索资料…";
+  st.style.color = ""; st.textContent = "① 让 AI 想检索词…";
 
-  let hit = null;
-  try {
-    hit = await searchWorkInfo(title + " 世界观 设定 剧情 角色");
-    if (!hit) hit = await searchWorkInfo(title + " wiki 设定");
-  } catch (e) { hit = null; }
-  const results = hit ? hit.results : null;
+  // 1) AI 决定搜什么
+  let queries = [];
+  try { queries = await generateSearchQueries(title); } catch (e) { queries = []; }
+  if (!queries.length) queries = [title + " 世界观 设定 剧情 角色", title + " wiki 设定"];
+  st.textContent = "① 检索词：" + queries.join(" / ");
 
-  let ctxBlock = "";
-  if (results) {
-    ctxBlock = "\n\n【联网资料（来自" + hit.engine + "，via " + hit.via + "；与你的记忆冲突时以资料为准）】\n" +
-      results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.snippet}`).join("\n");
-    st.textContent = `② 搜到 ${results.length} 条（${hit.via}），概括中…`;
-  } else {
-    st.style.color = "#d8a657";
-    st.innerHTML = '② 没检索到。线上版没有搜索能力，可以：' +
-      '<a href="https://www.baidu.com/s?wd=' + encodeURIComponent(title + " 世界观") + '" target="_blank" rel="noopener" style="color:#e0b464;text-decoration:underline">百度搜一下</a>' +
-      '，把结果粘进「简介」再点「✨ 用简介提炼」；或者开一下本机便携版（启动游戏.bat）再点这个按钮。现在先用模型自身知识概括…';
+  // 2) 逐个检索（同源后端 → 本机便携版 → 检索代理）
+  const seen = new Set();
+  const all = [];
+  let via = "";
+  let engine = "";
+  for (const q of queries) {
+    let hit = null;
+    try { hit = await searchWorkInfo(q); } catch (e) { hit = null; }
+    if (!hit) continue;
+    via = hit.via; engine = hit.engine;
+    for (const r of hit.results) {
+      const k = (r.title || "").trim();
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      all.push(r);
+      if (all.length >= 8) break;
+    }
+    if (all.length >= 8) break;
   }
 
+  const results = all.length ? all : null;
+  let ctxBlock = "";
+  if (results) {
+    ctxBlock = "\n\n【联网资料（来自" + engine + "，via " + via + "；与你的记忆冲突时以资料为准）】\n" +
+      results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.snippet}`).join("\n");
+    st.textContent = `② 搜到 ${results.length} 条（${via} / ${engine}），AI 概括中…`;
+  } else {
+    st.style.color = "#d8a657";
+    st.innerHTML = '② 没检索到资料。线上版本身没有搜索能力，可以：' +
+      '<a href="https://www.baidu.com/s?wd=' + encodeURIComponent(title + " 世界观") + '" target="_blank" rel="noopener" style="color:#e0b464;text-decoration:underline">百度搜一下</a>' +
+      '（把结果粘进「简介」再点「✨ 用简介提炼」），或在 ⚙ 里配「检索代理」，或开着本机便携版。' +
+      '现在改用模型自身知识概括 —— <b>不是联网结果</b>。';
+  }
+
+  // 3) 概括
   try {
     const sys = '你是设定提炼器。只输出一个严格 JSON：' +
       '{"title":"作品名","world":"世界规则+时代，80字内","hero":"主角或视角人物，60字内",' +
@@ -4100,7 +4134,8 @@ async function editorAiSearchExtract() {
       '"canon":"150-400字的设定硬约束：世界规则、势力阵营、专有名词准确写法、人物关系、禁忌与底线"}';
     const usr = `作品：《${title}》。\n` +
       '请概括这个作品的世界观，用于生成互动文字冒险。' +
-      '如果你不确定某个细节，宁可略过，不要编造；专有名词请用通行译名。\n' +
+      '如果你不确定某个细节，宁可略过，不要编造；专有名词请用通行译名。' +
+      (results ? '优先以【联网资料】为准。' : '（没有联网资料，请仅凭你已有的知识概括，并在 canon 末尾标注“（依据模型记忆，未联网核对）”。）') +
       ctxBlock;
     const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 1800 });
     if (r.title && !$("edTitle").value.trim()) $("edTitle").value = String(r.title);
@@ -4110,8 +4145,10 @@ async function editorAiSearchExtract() {
     if (r.twist) $("edTwist").value = String(r.twist);
     if (r.canon) $("edCanon").value = String(r.canon);
     if (!$("edSummary").value.trim() && r.world) $("edSummary").value = String(r.world).slice(0, 60);
-    st.style.color = "#8fb37a";
-    st.textContent = "✔ 已填入（" + (results ? "基于联网资料·" + hit.via : "基于模型知识（未联网）") + "），可手动改";
+    st.style.color = results ? "#8fb37a" : "#d8a657";
+    st.textContent = results
+      ? "✔ 已填入（基于联网资料 · " + via + "），可手动改"
+      : "✔ 已填入（基于模型记忆，未联网核对），可手动改";
   } catch (e) {
     st.style.color = "#c8553d";
     st.textContent = "失败：" + ((e && e.message) || e);
@@ -4119,6 +4156,7 @@ async function editorAiSearchExtract() {
     if (btn) { btn.disabled = false; btn.textContent = old; }
   }
 }
+
 
 /* ===== 模型选择胶囊：本地/云端状态一眼可见 ===== */
 function syncModelPill() {
