@@ -4001,13 +4001,37 @@ function load() { openSlots(); }
 /* ===== 作品库：让 AI 联网查资料 + 概括世界观 ===== */
 
 /* 直接问本地服务器的 /search（线上没有后端时返回 null） */
+const _searchCache = {};
 async function searchWorkInfo(query) {
+  if (_searchCache[query]) return _searchCache[query];
+  const q = encodeURIComponent(query);
+  const to = (ms) => (typeof AbortSignal !== "undefined" && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
+
+  // ① 同源后端（本地便携版页面）
   try {
-    const res = await fetch("/search?q=" + encodeURIComponent(query) + "&n=5");
-    if (!res.ok) return null;
-    const j = await res.json();
-    return (j.results && j.results.length) ? j.results : null;
-  } catch (e) { return null; }
+    const res = await fetch("/search?q=" + q + "&n=5", to(8000) ? { signal: to(8000) } : undefined);
+    if (res.ok) {
+      const j = await res.json();
+      if (j && j.results && j.results.length) {
+        const hit = { engine: j.engine || "baidu", results: j.results, via: "本地后端" };
+        _searchCache[query] = hit; return hit;
+      }
+    }
+  } catch (e) { }
+
+  // ② 本机便携版服务器（线上页面跨域调用，已在 server.ps1 开 CORS）
+  try {
+    const res2 = await fetch("http://127.0.0.1:8765/search?q=" + q + "&n=5", to(8000) ? { signal: to(8000) } : undefined);
+    if (res2.ok) {
+      const j2 = await res2.json();
+      if (j2 && j2.results && j2.results.length) {
+        const hit = { engine: j2.engine || "baidu", results: j2.results, via: "本机便携版" };
+        _searchCache[query] = hit; return hit;
+      }
+    }
+  } catch (e) { }
+
+  return null;
 }
 
 async function editorAiSearchExtract() {
@@ -4019,20 +4043,23 @@ async function editorAiSearchExtract() {
   if (btn) { btn.disabled = true; btn.textContent = "查资料中…"; }
   st.style.color = ""; st.textContent = "① 检索资料…";
 
-  let results = null;
+  let hit = null;
   try {
-    results = await searchWorkInfo(title + " 世界观 设定 剧情 角色");
-    if (!results) results = await searchWorkInfo(title + " wiki 设定");
-  } catch (e) { results = null; }
+    hit = await searchWorkInfo(title + " 世界观 设定 剧情 角色");
+    if (!hit) hit = await searchWorkInfo(title + " wiki 设定");
+  } catch (e) { hit = null; }
+  const results = hit ? hit.results : null;
 
   let ctxBlock = "";
   if (results) {
-    ctxBlock = "\n\n【联网资料（来自百度，供参考；与你的记忆冲突时以资料为准）】\n" +
+    ctxBlock = "\n\n【联网资料（来自" + hit.engine + "，via " + hit.via + "；与你的记忆冲突时以资料为准）】\n" +
       results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.snippet}`).join("\n");
-    st.textContent = `② 搜到 ${results.length} 条，概括中…`;
+    st.textContent = `② 搜到 ${results.length} 条（${hit.via}），概括中…`;
   } else {
     st.style.color = "#d8a657";
-    st.textContent = "② 没搜到（线上无后端 / 网络不通），改用模型自身知识概括…";
+    st.innerHTML = '② 没检索到。线上版没有搜索能力，可以：' +
+      '<a href="https://www.baidu.com/s?wd=' + encodeURIComponent(title + " 世界观") + '" target="_blank" rel="noopener" style="color:#e0b464;text-decoration:underline">百度搜一下</a>' +
+      '，把结果粘进「简介」再点「✨ 用简介提炼」；或者开一下本机便携版（启动游戏.bat）再点这个按钮。现在先用模型自身知识概括…';
   }
 
   try {
@@ -4053,7 +4080,7 @@ async function editorAiSearchExtract() {
     if (r.canon) $("edCanon").value = String(r.canon);
     if (!$("edSummary").value.trim() && r.world) $("edSummary").value = String(r.world).slice(0, 60);
     st.style.color = "#8fb37a";
-    st.textContent = "✔ 已填入（" + (results ? "基于联网资料" : "基于模型知识") + "），可手动改";
+    st.textContent = "✔ 已填入（" + (results ? "基于联网资料·" + hit.via : "基于模型知识（未联网）") + "），可手动改";
   } catch (e) {
     st.style.color = "#c8553d";
     st.textContent = "失败：" + ((e && e.message) || e);
