@@ -341,7 +341,22 @@
     #temp{width:46px}
     #ctx{max-width:66px}
     main{grid-template-columns:1fr; flex:1 1 auto; min-height:0}
-    aside{display:none}
+    aside{
+      display:flex; flex-direction:column; position:fixed; top:0; right:0; bottom:0;
+      width:min(88vw,340px); z-index:60; padding:14px; overflow-y:auto;
+      background:#12151b; border-left:1px solid var(--line);
+      box-shadow:-10px 0 28px rgba(0,0,0,.55);
+      transform:translateX(102%); visibility:hidden;
+      transition:transform .22s ease, visibility .22s ease;
+    }
+    aside.open{transform:none; visibility:visible}
+    .aside-scrim{position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:59; display:none}
+    .aside-scrim.on{display:block}
+    .aside-fab{position:fixed; left:14px; bottom:14px; z-index:58; width:44px; height:44px;
+      border-radius:50%; font-size:19px; padding:0; display:none; align-items:center; justify-content:center;
+      background:linear-gradient(180deg,#33291a,#241e15); border:1px solid #7a6238; color:#f0d9a8;
+      box-shadow:0 4px 14px rgba(0,0,0,.5)}
+    .aside-fab.show{display:flex}
     #story-col{padding:8px 12px 0; min-height:0}
     #story{font-size:16px; line-height:1.85; overflow-x:hidden; word-break:break-word; overflow-wrap:anywhere}
     #choicesBar{display:flex}
@@ -4494,6 +4509,30 @@ function saveCloudOnboard() {
   toast("已切换到云端：" + model + "。现在可以点「新故事」开始了", 7000);
 }
 
+/* ===== 移动端：右侧栏抽屉 ===== */
+function isMobile() { return window.matchMedia("(max-width:900px)").matches; }
+function syncAsideFab() {
+  const fab = $("btnAsideFab");
+  if (fab) fab.classList.toggle("show", isMobile());
+  if (!isMobile()) closeAside();
+}
+function openAside() {
+  const a = document.querySelector("aside");
+  if (!a) return;
+  a.classList.add("open");
+  $("asideScrim").classList.add("on");
+}
+function closeAside() {
+  const a = document.querySelector("aside");
+  if (a) a.classList.remove("open");
+  const s = $("asideScrim");
+  if (s) s.classList.remove("on");
+}
+function toggleAside() {
+  const a = document.querySelector("aside");
+  if (!a) return;
+  if (a.classList.contains("open")) closeAside(); else openAside();
+}
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -4567,6 +4606,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* ---- 设置面板 ---- */
   $("btnHelp").onclick = () => openHelp("helpCloud");
+  $("btnAsideFab").onclick = toggleAside;
+  $("asideScrim").onclick = closeAside;
+  window.addEventListener("resize", syncAsideFab);
+  syncAsideFab();
   $("btnSettings").onclick = openSettings;
   $("btnCloseSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
   $("btnCancelSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
@@ -4745,6 +4788,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") {
       const so = $("settingsOverlay");
       if (so && !so.classList.contains("hidden")) { so.classList.add("hidden"); return; }
+      const asd = document.querySelector("aside.open");
+      if (asd) { closeAside(); return; }
       const sl = $("slotsOverlay");
       if (sl && !sl.classList.contains("hidden")) { sl.classList.add("hidden"); return; }
       const ed = $("storyEditor");
@@ -4815,5 +4860,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 </script>
+<button id="btnAsideFab" class="aside-fab" title="状态 / 物品 / 记忆">📊</button>
+<div id="asideScrim" class="aside-scrim"></div>
 </body>
 </html>
