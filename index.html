@@ -83,7 +83,37 @@
   #btnPanelToggle.floating{position:fixed; right:12px; bottom:12px; z-index:40; background:#232936;
     border:1px solid var(--accent); color:var(--accent); box-shadow:0 4px 14px rgba(0,0,0,.55)}
   .choice.gpsel{outline:2px solid var(--accent); outline-offset:2px; transform:translateX(3px)}
-  .seg.speaking{background:rgba(224,180,100,.16); border-radius:4px; box-shadow:0 0 0 2px rgba(224,180,100,.14)}
+  #libraryOverlay{position:fixed; inset:0; background:#0b0d11; z-index:70; overflow-y:auto; padding:24px}
+  #libraryOverlay.hidden{display:none}
+  .lib-wrap{max-width:1180px; margin:0 auto}
+  .lib-head{display:flex; align-items:center; gap:10px; margin-bottom:18px; flex-wrap:wrap}
+  .lib-head h2{font-size:20px; margin:0; color:var(--accent); letter-spacing:1px}
+  .lib-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px}
+  .lib-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+    cursor:pointer; transition:.18s; display:flex; flex-direction:column}
+  .lib-card:hover{transform:translateY(-3px); border-color:var(--accent); box-shadow:0 10px 28px rgba(0,0,0,.45)}
+  .lib-cover{position:relative; aspect-ratio:16/9; display:flex; align-items:center; justify-content:center}
+  .lib-emoji{font-size:44px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+  .lib-badge{position:absolute; top:8px; right:8px; font-size:10px; padding:2px 6px; border-radius:8px;
+    background:rgba(0,0,0,.55); color:var(--accent); border:1px solid #6b5636}
+  .lib-body{padding:10px 12px 12px; display:flex; flex-direction:column; gap:6px; flex:1}
+  .lib-title{font-size:14px; font-weight:600; color:var(--text); line-height:1.4}
+  .lib-sum{font-size:12px; color:var(--dim); line-height:1.5; min-height:36px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .lib-foot{display:flex; gap:6px; margin-top:auto; padding-top:6px}
+  .lib-foot button{font-size:12px; padding:4px 8px; flex:1}
+  .lib-del{opacity:.6}
+  .lib-del:hover{color:var(--danger); border-color:var(--danger); opacity:1}
+  .lib-empty{grid-column:1/-1; text-align:center; padding:60px 10px; color:var(--dim); line-height:2}
+  #storyEditor{position:fixed; inset:0; background:rgba(8,9,12,.96); z-index:75; display:flex;
+    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
+  #storyEditor.hidden{display:none}
+  @media (max-width:900px){
+    #libraryOverlay{padding:14px}
+    .lib-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
+    .lib-emoji{font-size:32px}
+    .lib-foot button{font-size:11px}
+  }  .seg.speaking{background:rgba(224,180,100,.16); border-radius:4px; box-shadow:0 0 0 2px rgba(224,180,100,.14)}
   .vrow{display:grid; grid-template-columns:64px 1fr auto 58px auto 58px; gap:8px; align-items:center; margin-bottom:8px; font-size:12.5px}
   .vname{color:var(--accent); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .vsel{background:#232936; color:#dce4f0; border:1px solid var(--line); border-radius:6px; padding:5px 7px; font-size:12.5px; width:100%}
@@ -184,6 +214,7 @@
     <option value="262144">256K</option>
     <option value="1048576">1M（需模型支持）</option>
   </select>
+  <button id="btnLibrary" title="作品库">📚 作品库</button>
   <button id="btnNew" class="primary">新故事</button>
   <button id="btnSave">存档</button>
   <button id="btnLoad">读档</button>
@@ -453,6 +484,78 @@
       <button id="btnVoiceTest">🔊 试听上一段</button>
       <button id="btnVoiceStop">■ 停止</button>
       <button id="btnCloseVoice2" class="primary" style="flex:1">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="libraryOverlay" class="hidden">
+  <div class="lib-wrap">
+    <div class="lib-head">
+      <h2>📚 作品库</h2>
+      <span class="muted" id="libCount"></span>
+      <span class="spacer" style="flex:1"></span>
+      <button id="btnLibNew" class="primary">＋ 新建故事</button>
+      <button id="btnLibExport">导出</button>
+      <button id="btnLibImport">导入</button>
+      <input type="file" id="fileLibImport" accept=".json" hidden>
+      <button id="btnLibClose" title="关闭">✕</button>
+    </div>
+    <div id="libGrid" class="lib-grid"></div>
+  </div>
+</div>
+
+<div id="storyEditor" class="hidden">
+  <div class="modal">
+    <button id="btnEditClose" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2 id="editTitleH">新建故事</h2>
+    <p class="sub">一个故事 = 一套世界观。保存后可以在作品库里点「▶ 开始」进入。</p>
+
+    <div class="field">
+      <label>标题</label>
+      <input type="text" id="edTitle" style="width:100%" placeholder="例：斗破苍穹 / 进击的巨人 / 我的原创世界">
+    </div>
+
+    <div class="field">
+      <label>封面（三选一，都可留空）</label>
+      <div class="row">
+        <input type="text" id="edEmoji" maxlength="2" placeholder="📖" style="width:64px;text-align:center">
+        <input type="text" id="edCoverUrl" style="flex:1;min-width:160px" placeholder="图片 URL">
+        <input type="file" id="edCoverFile" accept="image/*" style="flex:0 0 auto">
+      </div>
+      <div class="muted">留空时用「首字 + 自动渐变」当封面；上传的图会自动压缩成 16:9。</div>
+    </div>
+
+    <div class="field">
+      <label>简介（卡片上显示，一两句话）</label>
+      <textarea id="edSummary" style="min-height:64px" placeholder="例：斗气大陆，天才少年斗气尽失，三年后药老苏醒……"></textarea>
+    </div>
+
+    <div class="field">
+      <label>设定（canon，作为每一回合的硬约束）</label>
+      <textarea id="edCanon" style="min-height:120px" placeholder="世界规则、势力阵营、专有名词、人物关系、禁忌……150-400 字最好"></textarea>
+    </div>
+
+    <details style="margin-bottom:12px">
+      <summary class="muted" style="cursor:pointer">高级：世界 / 主角 / 基调 / 转折（可留空）</summary>
+      <div class="field" style="margin-top:10px"><label>世界</label><input type="text" id="edWorld" style="width:100%"></div>
+      <div class="field"><label>主角</label><input type="text" id="edHero" style="width:100%"></div>
+      <div class="field"><label>基调</label><input type="text" id="edTone" style="width:100%"></div>
+      <div class="field"><label>转折</label><input type="text" id="edTwist" style="width:100%"></div>
+    </details>
+
+    <div class="row" style="margin-bottom:12px">
+      <label class="muted">忠实度</label>
+      <select id="edFidelity">
+        <option value="loose" selected>允许自由发挥</option>
+        <option value="strict">严格遵循设定</option>
+      </select>
+      <button id="btnEdAi">✨ 用简介提炼设定</button>
+      <span class="muted" id="edStatus"></span>
+    </div>
+
+    <div class="row">
+      <button id="btnEdSave" class="primary" style="flex:1">保存</button>
+      <button id="btnEdCancel">取消</button>
     </div>
   </div>
 </div>
@@ -3273,6 +3376,241 @@ function importWorkJSON() {
   toast("已导入《" + S.workName + "》的设定，开始生成");
   startGame();
 }
+/* ================= 作品库（故事卡片） ================= */
+const LIB_KEY = "storysim_library_v1";
+
+function libLoad() {
+  try {
+    const d = JSON.parse(localStorage.getItem(LIB_KEY) || "[]");
+    return Array.isArray(d) ? d : [];
+  } catch (e) { return []; }
+}
+function libSave() {
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(S.library || [])); } catch (e) { toast("保存失败：存储空间可能满了"); }
+}
+function libNewId() { return "lib_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+/* 标题 → 稳定渐变（没有封面图时用） */
+function libGradient(title) {
+  let h = 0;
+  const t = String(title || "?");
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 360;
+  const h2 = (h + 48) % 360;
+  return `linear-gradient(135deg, hsl(${h} 55% 28%), hsl(${h2} 60% 16%))`;
+}
+function libEmoji(story) {
+  return (story.emoji && String(story.emoji).trim()) || String(story.title || "书").trim().slice(0, 1);
+}
+
+function renderLibrary() {
+  const grid = $("libGrid");
+  if (!grid) return;
+  const list = (S.library || []).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $("libCount").textContent = list.length ? list.length + " 个故事" : "";
+  if (!list.length) {
+    grid.innerHTML = `<div class="lib-empty">
+      <div style="font-size:40px">📚</div>
+      <div>还没有故事。点右上角「＋ 新建故事」，或者把小说/动漫的设定提炼进来。</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = list.map(s => {
+    const cover = s.cover ? `style="background-image:url('${esc(s.cover)}');background-size:cover;background-position:center"` : `style="background:${libGradient(s.title)}"`;
+    return `<div class="lib-card" data-id="${esc(s.id)}">
+      <div class="lib-cover" ${cover}>
+        <span class="lib-emoji">${esc(libEmoji(s))}</span>
+        ${s.fidelity === "strict" ? '<span class="lib-badge">严格</span>' : ''}
+      </div>
+      <div class="lib-body">
+        <div class="lib-title">${esc(s.title || "未命名")}</div>
+        <div class="lib-sum">${esc((s.summary || s.canon || "").slice(0, 60) || "（暂无简介）")}</div>
+        <div class="lib-foot">
+          <button class="lib-play primary" data-play="${esc(s.id)}">▶ 开始</button>
+          <button class="lib-edit" data-edit="${esc(s.id)}">编辑</button>
+          <button class="lib-del" data-del="${esc(s.id)}">删除</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll("[data-play]").forEach(b => b.onclick = (e) => { e.stopPropagation(); playStory(b.dataset.play); });
+  grid.querySelectorAll("[data-edit]").forEach(b => b.onclick = (e) => { e.stopPropagation(); openStoryEditor(b.dataset.edit); });
+  grid.querySelectorAll("[data-del]").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    const id = b.dataset.del;
+    const s = (S.library || []).find(x => x.id === id);
+    if (!s) return;
+    if (!confirm("删除《" + (s.title || "未命名") + "》？此操作不可撤销。")) return;
+    S.library = S.library.filter(x => x.id !== id);
+    libSave(); renderLibrary();
+    toast("已删除");
+  });
+}
+
+function openLibrary() {
+  S.library = libLoad();
+  renderLibrary();
+  $("libraryOverlay").classList.remove("hidden");
+}
+
+function playStory(id) {
+  const s = (S.library || []).find(x => x.id === id) || libLoad().find(x => x.id === id);
+  if (!s) { toast("故事不存在"); return; }
+  const workTab = document.querySelector('#overlay .tab[data-mode="work"]');
+  if (workTab) workTab.click();
+  S.workName = s.title || "原作";
+  S.workCanon = s.canon || s.summary || "";
+  S.world = s.world || ""; S.hero = s.hero || ""; S.tone = s.tone || ""; S.twist = s.twist || "";
+  S.fidelity = s.fidelity || "loose";
+  S.mode = "work";
+  s.playCount = (s.playCount || 0) + 1;
+  s.lastPlayed = Date.now();
+  libSave();
+  $("libraryOverlay").classList.add("hidden");
+  toast("进入《" + S.workName + "》");
+  startGame();
+}
+
+/* ---- 编辑器 ---- */
+function openStoryEditor(id) {
+  const s = id ? (S.library || []).find(x => x.id === id) : null;
+  S.editingId = id || "";
+  $("editTitleH").textContent = s ? "编辑：《" + (s.title || "未命名") + "》" : "新建故事";
+  $("edTitle").value = s ? (s.title || "") : "";
+  $("edEmoji").value = s ? (s.emoji || "") : "";
+  $("edCoverUrl").value = s ? (s.cover || "") : "";
+  $("edSummary").value = s ? (s.summary || "") : "";
+  $("edCanon").value = s ? (s.canon || "") : "";
+  $("edWorld").value = s ? (s.world || "") : "";
+  $("edHero").value = s ? (s.hero || "") : "";
+  $("edTone").value = s ? (s.tone || "") : "";
+  $("edTwist").value = s ? (s.twist || "") : "";
+  $("edFidelity").value = s ? (s.fidelity || "loose") : "loose";
+  $("edStatus").textContent = "";
+  $("storyEditor").classList.remove("hidden");
+}
+
+function closeStoryEditor() {
+  $("storyEditor").classList.add("hidden");
+  S.editingId = "";
+}
+
+function saveStoryFromEditor() {
+  const title = $("edTitle").value.trim();
+  if (!title) { toast("先起个标题"); return; }
+  const canon = $("edCanon").value.trim();
+  const summary = $("edSummary").value.trim();
+  if (!canon && !summary) { toast("至少写一句简介或设定"); return; }
+  const obj = {
+    id: S.editingId || libNewId(),
+    title,
+    emoji: $("edEmoji").value.trim(),
+    cover: $("edCoverUrl").value.trim(),
+    summary,
+    canon,
+    world: $("edWorld").value.trim(),
+    hero: $("edHero").value.trim(),
+    tone: $("edTone").value.trim(),
+    twist: $("edTwist").value.trim(),
+    fidelity: $("edFidelity").value,
+    updatedAt: Date.now()
+  };
+  S.library = libLoad();
+  const i = S.library.findIndex(x => x.id === obj.id);
+  if (i >= 0) {
+    obj.createdAt = S.library[i].createdAt || Date.now();
+    obj.playCount = S.library[i].playCount || 0;
+    S.library[i] = obj;
+  } else {
+    obj.createdAt = Date.now();
+    obj.playCount = 0;
+    S.library.unshift(obj);
+  }
+  libSave();
+  renderLibrary();
+  closeStoryEditor();
+  toast("已保存《" + title + "》");
+}
+
+/* 编辑器里用 AI 从简介提炼设定 */
+async function editorAiExtract() {
+  const summary = $("edSummary").value.trim() || $("edCanon").value.trim();
+  const title = $("edTitle").value.trim();
+  if (!summary) { toast("先写一句简介或贴点原作资料"); return; }
+  const st = $("edStatus");
+  st.style.color = ""; st.textContent = "提炼中…";
+  try {
+    const sys = '你是设定提炼器。只输出一个严格 JSON：{"title":"作品名","world":"世界规则+时代，80字内","hero":"主角或视角人物，60字内","tone":"基调一个词","twist":"一个开局悬念，30字内","canon":"150-400字的设定硬约束：世界规则、势力、专有名词、人物关系、禁忌"}';
+    const usr = (title ? "作品名：" + title + "\n" : "") + "资料：\n" + summary.slice(0, 4000);
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 1600 });
+    if (r.title && !$("edTitle").value.trim()) $("edTitle").value = String(r.title);
+    if (r.world) $("edWorld").value = String(r.world);
+    if (r.hero) $("edHero").value = String(r.hero);
+    if (r.tone) $("edTone").value = String(r.tone);
+    if (r.twist) $("edTwist").value = String(r.twist);
+    if (r.canon) $("edCanon").value = String(r.canon);
+    st.style.color = "#8fb37a"; st.textContent = "✔ 已填入，可手动改";
+  } catch (e) {
+    st.style.color = "#c8553d"; st.textContent = "失败：" + ((e && e.message) || e);
+  }
+}
+
+/* 本地图片 → 压缩成卡片封面（控制体积） */
+function pickCoverFile(file) {
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const w = 480, h = Math.round(480 * 9 / 16);
+      const cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      const ctx = cv.getContext("2d");
+      // 居中裁切成 16:9
+      const scale = Math.max(w / img.width, h / img.height);
+      const dw = img.width * scale, dh = img.height * scale;
+      ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      const data = cv.toDataURL("image/jpeg", 0.72);
+      $("edCoverUrl").value = data;
+      toast("封面已载入（会自动压缩）");
+    };
+    img.onerror = () => toast("这张图读不出来");
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(file);
+}
+
+function libExport() {
+  const data = JSON.stringify(libLoad(), null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "story-library-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function libImport(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const arr = JSON.parse(rd.result);
+      if (!Array.isArray(arr)) throw new Error("不是数组");
+      S.library = libLoad();
+      let n = 0;
+      for (const s of arr) {
+        if (!s || !s.title) continue;
+        const id = s.id || libNewId();
+        if (S.library.some(x => x.id === id)) continue;
+        S.library.push(Object.assign({}, s, { id }));
+        n++;
+      }
+      libSave(); renderLibrary();
+      toast("导入了 " + n + " 个故事");
+    } catch (e) { toast("导入失败：" + e.message); }
+  };
+  rd.readAsText(file);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -3422,6 +3760,21 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnPremiseExample").onclick = () => {
     $("premiseText").value = PREMISES[Math.floor(Math.random() * PREMISES.length)];
   };
+  /* ---- 作品库 ---- */
+  S.library = libLoad();
+  $("btnLibrary").onclick = openLibrary;
+  $("btnLibClose").onclick = () => $("libraryOverlay").classList.add("hidden");
+  $("btnLibNew").onclick = () => openStoryEditor("");
+  $("btnLibExport").onclick = libExport;
+  $("btnLibImport").onclick = () => $("fileLibImport").click();
+  $("fileLibImport").onchange = (e) => { const f = e.target.files[0]; if (f) libImport(f); e.target.value = ""; };
+  $("btnEditClose").onclick = closeStoryEditor;
+  $("btnEdCancel").onclick = closeStoryEditor;
+  $("btnEdSave").onclick = saveStoryFromEditor;
+  $("btnEdAi").onclick = editorAiExtract;
+  $("edCoverFile").onchange = (e) => { const f = e.target.files[0]; if (f) pickCoverFile(f); e.target.value = ""; };
+  $("storyEditor").addEventListener("click", (e) => { if (e.target.id === "storyEditor") closeStoryEditor(); });
+
   $("btnNew").onclick = openOverlay;
   $("btnSave").onclick = save;
   $("btnLoad").onclick = load;
@@ -3445,6 +3798,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (e.key === "Escape") {
       const so = $("settingsOverlay");
       if (so && !so.classList.contains("hidden")) { so.classList.add("hidden"); return; }
+      const ed = $("storyEditor");
+      if (ed && !ed.classList.contains("hidden")) { closeStoryEditor(); return; }
+      const lo = $("libraryOverlay");
+      if (lo && !lo.classList.contains("hidden")) { lo.classList.add("hidden"); return; }
       const vo = $("voiceOverlay");
       if (vo && !vo.classList.contains("hidden")) { vo.classList.add("hidden"); return; }
       const ov = $("overlay");
