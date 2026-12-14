@@ -264,6 +264,7 @@
       <div class="tab on" data-mode="premise">💡 一句话 / 梗概</div>
       <div class="tab" data-mode="random">🎲 随机生成</div>
       <div class="tab" data-mode="custom">🛠 详细设定</div>
+      <div class="tab" data-mode="work">📖 作品导入</div>
     </div>
 
     <div id="panePremise">
@@ -300,6 +301,35 @@
         <span class="muted">每栏给了一组候选，下拉就能换；选中内容显示在下方</span>
       </div>
       <div class="muted" id="poolHint" style="margin-top:4px"></div>
+    </div>
+
+    <div id="paneWork" style="display:none">
+      <div class="field">
+        <label>作品名（可留空，AI 会自己判断）</label>
+        <input type="text" id="workTitle" style="width:100%" placeholder="例：斗破苍穹 / 进击的巨人 / 你的原创小说">
+      </div>
+      <div class="field">
+        <label>粘贴原作资料：简介、世界观、角色介绍、势力、专有名词（越多越准；整段原文也行）</label>
+        <textarea id="workText" style="min-height:150px" placeholder="把小说简介/维基条目/角色表/某一章的原文贴进来。&#10;例：&#10;世界：斗气大陆，人人修习斗之气……&#10;主角：萧炎，天才少年，斗气尽失三年……&#10;势力：萧家、云岚宗、迦南学院……"></textarea>
+      </div>
+      <div class="row" style="margin-bottom:8px">
+        <label class="muted">忠实度</label>
+        <select id="workFidelity">
+          <option value="strict">严格遵循原作（不擅自改设定）</option>
+          <option value="loose" selected>允许自由发挥（保留骨架，剧情自由）</option>
+        </select>
+        <button id="btnImportWork" class="primary">📖 提炼设定并开始</button>
+      </div>
+      <div class="muted">提示：可以只贴一段简介，也可以贴整章原文（越长越贴原作，但提炼会慢一点）。</div>
+
+      <div class="field" style="margin-top:12px">
+        <label>或者：直接粘贴已提炼好的 JSON（不想再让 AI 提炼时用这个）</label>
+        <textarea id="workJson" style="min-height:88px" placeholder='{"title":"斗破苍穹","world":"斗气大陆，境界分明","hero":"萧炎，斗气尽失三年","tone":"热血","twist":"退婚之日，药老苏醒","canon":"150-400字的设定硬约束…"}'></textarea>
+        <div class="row" style="margin-top:6px">
+          <button id="btnImportWorkJson">📥 粘贴 JSON 直接开局</button>
+          <span class="muted">字段：title / world / hero / tone / twist / canon（canon 必填）</span>
+        </div>
+      </div>
     </div>
 
     <div id="paneCustom" style="display:none">
@@ -996,7 +1026,8 @@ const STYLE_TEXT = {
 
 /* ================= 全局状态 ================= */
 const S = {
-  mode: "premise", premise: "", tendency: "none", tags: [], weights: {}, customPacks: {}, world: "", hero: "", tone: "", twist: "",
+  mode: "premise", premise: "", tendency: "none", tags: [], weights: {}, customPacks: {},
+  workCanon: "", workName: "", fidelity: "loose", world: "", hero: "", tone: "", twist: "",
   customText: "", customOpen: "",
   difficulty: "normal", style: "standard",
   title: "", chapter: 1, chapterTitle: "",
@@ -1188,9 +1219,14 @@ function systemPrompt() {
     hardcore: "难度：硬核。伤害更大（取区间上限），危险选项代价重，归零即结局，且预警更短。"
   }[S.difficulty];
 
+  const canonBlock = S.workCanon ? `
+
+【原作设定（${S.fidelity === "strict" ? "必须严格遵守：不得改动核心设定、人物关系、专有名词与结局走向" : "以下为骨架：细节可自由发挥，但不得与核心设定矛盾"}）】
+${S.workCanon}` : "";
+
   return `你是《无尽故事》的叙事引擎，负责一部可以连载几百回合的长篇互动小说。
 文风要求：${STYLE_TEXT[S.style] || STYLE_TEXT.standard}。
-${diff}
+${diff}${canonBlock}
 
 【输出】只能输出一个严格 JSON 对象，不要 Markdown、不要解释：
 {
@@ -1242,6 +1278,10 @@ function openingPrompt(webBlock) {
   } else if (S.mode === "custom") {
     brief = S.customText.trim();
     if (S.customOpen.trim()) brief += "\n\n【指定开场】" + S.customOpen.trim();
+  } else if (S.mode === "work") {
+    brief = `这是一次基于「${S.workName || "原作"}」的互动改编。
+请用原作的世界观、人物与专有名词开场；主角可以是原作主角，也可以是原作里的次要人物（你挑更合适的那个）。
+忠实度：${S.fidelity === "strict" ? "严格遵循原作" : "保留原作骨架，允许自由展开"}。`;
   } else {
     brief = `世界：${S.world}\n主角：${S.hero}\n基调：${S.tone}\n必须包含的转折元素：${S.twist}` +
       (S.tags && S.tags.length ? `\n【类型与标签】${S.tags.join(" × ")}：把这些要素自然融进世界观、人物动机与氛围，不要生硬点名或罗列。` : "");
@@ -1602,7 +1642,9 @@ function renderState() {
   $("vChapter").textContent = "第 " + S.chapter + " 章" + (S.chapterTitle ? " · " + S.chapterTitle : "");
   $("vTurn").textContent = S.turn;
   $("vTitle").textContent = S.title || "—";
-  $("hdrInfo").textContent = S.title ? `${S.title} · 第${S.chapter}章 · 回合${S.turn}` : "未开始";
+  $("hdrInfo").textContent = S.title
+    ? `${S.title}${S.workCanon ? "（改编自《" + S.workName + "》）" : ""} · 第${S.chapter}章 · 回合${S.turn}`
+    : "未开始";
   $("vMode").textContent = S.difficulty === "hardcore" ? "硬核" : "无限连载";
 }
 function memOf(r) {
@@ -1757,6 +1799,7 @@ async function startGame() {
 
   if (S.mode === "premise" && !S.premise.trim()) { toast("先写一句话或一个梗概吧"); return; }
   if (S.mode === "custom" && !S.customText.trim()) { toast("详细设定至少要写一点"); return; }
+  if (S.mode === "work" && !S.workCanon) { toast("先在「作品导入」里贴原作资料，再点提炼"); return; }
   // 预检：通道 / 模型是否可用
   if (S.settings.provider === "cloud") {
     const c = S.settings.cloud;
@@ -1793,6 +1836,7 @@ async function startGame() {
     const r = await askTurn(messages, { predict: 1300 });
     S.title = r.title || (S.mode === "random" ? S.world.slice(0, 12)
       : S.mode === "premise" ? (S.premise.trim().slice(0, 14) || "无名故事")
+      : S.mode === "work" ? (S.workName || "原作改编")
       : "无名故事");
     S.chapterTitle = "";
     applyDelta(r.state_delta, r);   // 内部已处理 memory（字符串/对象都兼容）
@@ -1941,7 +1985,7 @@ function payload() {
     history: S.history, choices: S.choices, ending: S.ending,
     difficulty: S.difficulty, style: S.style, mode: S.mode,
     world: S.world, hero: S.hero, tone: S.tone, twist: S.twist,
-    customText: S.customText, customOpen: S.customOpen, premise: S.premise, tendency: S.tendency, tags: S.tags, weights: S.weights,
+    customText: S.customText, customOpen: S.customOpen, premise: S.premise, tendency: S.tendency, tags: S.tags, weights: S.weights, workCanon: S.workCanon, workName: S.workName, fidelity: S.fidelity,
     usedRescue: !!S.usedRescue,
     model: $("model").value, ts: Date.now()
   };
@@ -1979,7 +2023,7 @@ function restore(d) {
     facts: d.facts || [], history: d.history || [], choices: d.choices || [], ending: !!d.ending,
     difficulty: d.difficulty || "normal", style: d.style || "standard", mode: d.mode || "random",
     world: d.world || "", hero: d.hero || "", tone: d.tone || "", twist: d.twist || "",
-    customText: d.customText || "", customOpen: d.customOpen || "", premise: d.premise || "", tendency: d.tendency || "none", tags: Array.isArray(d.tags) ? d.tags : [], weights: (d.weights && typeof d.weights === "object") ? d.weights : {},
+    customText: d.customText || "", customOpen: d.customOpen || "", premise: d.premise || "", tendency: d.tendency || "none", tags: Array.isArray(d.tags) ? d.tags : [], weights: (d.weights && typeof d.weights === "object") ? d.weights : {}, workCanon: d.workCanon || "", workName: d.workName || "", fidelity: d.fidelity || "loose",
     usedRescue: !!d.usedRescue, snapshot: null
   });
   if (d.model) $("model").value = d.model;
@@ -2128,8 +2172,10 @@ document.querySelectorAll("#overlay .tab").forEach(tab => {
     $("panePremise").style.display = m === "premise" ? "" : "none";
     $("paneRandom").style.display = m === "random" ? "" : "none";
     $("paneCustom").style.display = m === "custom" ? "" : "none";
+    $("paneWork").style.display = m === "work" ? "" : "none";
     $("btnStart").textContent = m === "random" ? "开始随机故事"
-      : m === "premise" ? "让 AI 补全并开始" : "按我的设定开始";
+      : m === "premise" ? "让 AI 补全并开始"
+      : m === "work" ? "📖 提炼设定并开始" : "按我的设定开始";
   };
 });
 
@@ -2153,6 +2199,40 @@ async function loadModels() {
   } catch (e) {
     sel.innerHTML = '<option value="">无法连接 Ollama</option>';
     toast("无法连接 Ollama：" + e.message, 5000);
+  }
+}
+
+/* 从原作资料提炼设定（小说/动漫/游戏皆可） */
+async function importWork() {
+  const text = $("workText").value.trim();
+  if (!text) { toast("先把原作简介 / 角色表 / 原文贴进去"); return; }
+  if (!backendAvailable() && S.settings.provider !== "cloud") {
+    toast("当前没有后端，请先在 ⚙ 里配置云端 API"); return;
+  }
+  const btn = $("btnImportWork"), old = btn.textContent;
+  btn.disabled = true; btn.textContent = "AI 提炼中…";
+  try {
+    const title = $("workTitle").value.trim();
+    S.fidelity = $("workFidelity").value;
+    const sys = '你是设定提炼器。只输出一个严格 JSON 对象：' +
+      '{"title":"作品名","world":"世界规则+时代，80字内","hero":"主角或可选视角人物，60字内",' +
+      '"tone":"基调一个词","twist":"一个可用于开局悬念的转折，30字内",' +
+      '"canon":"150-400字的设定摘要：世界规则、势力阵营、专有名词、关键人物关系、禁忌与底线。这段会作为后续写作的硬约束。"}';
+    const usr = '把下面的原作资料提炼成设定。资料不足时，可依据你对该作品的了解补全，但必须忠实于原作。\n' +
+      (title ? '作品名：' + title + '\n' : '') + text.slice(0, 6000);
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 1200 });
+    S.workCanon = String(r.canon || "").trim() || text.slice(0, 800);
+    S.workName = String(r.title || title || "原作").trim();
+    S.world = String(r.world || "").trim() || S.world;
+    S.hero = String(r.hero || "").trim() || S.hero;
+    S.tone = String(r.tone || "").trim() || S.tone;
+    S.twist = String(r.twist || "").trim() || S.twist;
+    toast("设定提炼完成：" + S.workName);
+    startGame();
+  } catch (e) {
+    toast("提炼失败：" + ((e && e.message) || e), 7000);
+  } finally {
+    btn.disabled = false; btn.textContent = old;
   }
 }
 
@@ -3168,6 +3248,31 @@ function pollGamepad() {
   requestAnimationFrame(pollGamepad);
 }
 
+/* 直接粘贴已提炼好的 JSON 开局（不调用 AI） */
+function importWorkJSON() {
+  const raw = String($("workJson").value || "").trim();
+  if (!raw) { toast("先把 JSON 粘贴进来"); return; }
+  let o;
+  try {
+    const cleaned = raw.replace(/^```(?:json)?/i, "").replace(/```$/,"").trim();
+    o = JSON.parse(cleaned);
+  } catch (e) {
+    toast("JSON 解析失败：" + e.message, 7000);
+    return;
+  }
+  const canon = String(o.canon || o.workCanon || "").trim();
+  if (!canon) { toast("JSON 里缺少 canon 字段（设定硬约束）", 7000); return; }
+  S.workName = String(o.title || o.workName || "原作").trim();
+  S.workCanon = canon;
+  if (o.world) S.world = String(o.world);
+  if (o.hero) S.hero = String(o.hero);
+  if (o.tone) S.tone = String(o.tone);
+  if (o.twist) S.twist = String(o.twist);
+  S.fidelity = ($("workFidelity") && $("workFidelity").value) || "loose";
+  S.mode = "work";
+  toast("已导入《" + S.workName + "》的设定，开始生成");
+  startGame();
+}
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -3312,6 +3417,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("btnCloseModal").onclick = closeOverlay;
   $("overlay").addEventListener("click", (e) => { if (e.target.id === "overlay") closeOverlay(); });
+  $("btnImportWork").onclick = importWork;
+  $("btnImportWorkJson").onclick = importWorkJSON;
   $("btnPremiseExample").onclick = () => {
     $("premiseText").value = PREMISES[Math.floor(Math.random() * PREMISES.length)];
   };
