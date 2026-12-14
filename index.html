@@ -83,7 +83,21 @@
   #btnPanelToggle.floating{position:fixed; right:12px; bottom:12px; z-index:40; background:#232936;
     border:1px solid var(--accent); color:var(--accent); box-shadow:0 4px 14px rgba(0,0,0,.55)}
   .choice.gpsel{outline:2px solid var(--accent); outline-offset:2px; transform:translateX(3px)}
-  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
+    border:1px solid #7a6238; border-radius:11px;
+    background:linear-gradient(180deg,#2e2618,#1d1913);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.35)}
+  .model-pill:hover{border-color:var(--accent)}
+  .mp-dot{width:8px; height:8px; border-radius:50%; background:#6fb1a0; flex:0 0 auto}
+  .model-pill select{background:transparent; border:0; outline:none; color:var(--accent);
+    font-weight:700; font-size:13.5px; padding:3px 2px; max-width:230px}
+  .model-pill select option{background:#1b1815; color:var(--text)}
+  .mp-badge{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#d8a657; flex:0 0 auto}
+  @media (max-width:900px){
+    .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
+    .model-pill select{font-size:12px; max-width:96px}
+    .mp-badge{display:none}
+  }  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -123,7 +137,21 @@
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #storyEditor.hidden{display:none}
   @media (max-width:900px){
-    #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+    .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
+    border:1px solid #7a6238; border-radius:11px;
+    background:linear-gradient(180deg,#2e2618,#1d1913);
+    box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.35)}
+  .model-pill:hover{border-color:var(--accent)}
+  .mp-dot{width:8px; height:8px; border-radius:50%; background:#6fb1a0; flex:0 0 auto}
+  .model-pill select{background:transparent; border:0; outline:none; color:var(--accent);
+    font-weight:700; font-size:13.5px; padding:3px 2px; max-width:230px}
+  .model-pill select option{background:#1b1815; color:var(--text)}
+  .mp-badge{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#d8a657; flex:0 0 auto}
+  @media (max-width:900px){
+    .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
+    .model-pill select{font-size:12px; max-width:96px}
+    .mp-badge{display:none}
+  }  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -228,8 +256,11 @@
   <h1>无尽故事</h1>
   <span class="muted" id="hdrInfo">未开始</span>
   <span class="spacer"></span>
-  <label class="muted">模型</label>
-  <select id="model"></select>
+  <div class="model-pill" id="modelPill">
+    <span class="mp-dot" id="mpDot"></span>
+    <select id="model" title="选择模型"></select>
+    <span class="mp-badge" id="mpBadge">本地</span>
+  </div>
   <label class="muted">温度</label>
   <input type="number" id="temp" value="0.95" min="0" max="1.6" step="0.05" style="width:62px">
   <label class="muted">上下文</label>
@@ -592,7 +623,8 @@
         <option value="loose" selected>允许自由发挥</option>
         <option value="strict">严格遵循设定</option>
       </select>
-      <button id="btnEdAi">✨ 用简介提炼设定</button>
+      <button id="btnEdAi" title="只根据你写的简介提炼">✨ 用简介提炼</button>
+      <button id="btnEdSearch" title="让 AI 先联网搜这个作品，再概括世界观" style="border-color:#6b5636;color:#e0b464">🔍 联网查资料并提炼</button>
       <span class="muted" id="edStatus"></span>
     </div>
 
@@ -3871,6 +3903,82 @@ function autosave() {
 }
 function save() { openSlots(); }
 function load() { openSlots(); }
+/* ===== 作品库：让 AI 联网查资料 + 概括世界观 ===== */
+
+/* 直接问本地服务器的 /search（线上没有后端时返回 null） */
+async function searchWorkInfo(query) {
+  try {
+    const res = await fetch("/search?q=" + encodeURIComponent(query) + "&n=5");
+    if (!res.ok) return null;
+    const j = await res.json();
+    return (j.results && j.results.length) ? j.results : null;
+  } catch (e) { return null; }
+}
+
+async function editorAiSearchExtract() {
+  const title = ($("edTitle").value || "").trim();
+  if (!title) { toast("先填作品名，我才知道去搜什么"); return; }
+  const st = $("edStatus");
+  const btn = $("btnEdSearch");
+  const old = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "查资料中…"; }
+  st.style.color = ""; st.textContent = "① 检索资料…";
+
+  let results = null;
+  try {
+    results = await searchWorkInfo(title + " 世界观 设定 剧情 角色");
+    if (!results) results = await searchWorkInfo(title + " wiki 设定");
+  } catch (e) { results = null; }
+
+  let ctxBlock = "";
+  if (results) {
+    ctxBlock = "\n\n【联网资料（来自百度，供参考；与你的记忆冲突时以资料为准）】\n" +
+      results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.snippet}`).join("\n");
+    st.textContent = `② 搜到 ${results.length} 条，概括中…`;
+  } else {
+    st.style.color = "#d8a657";
+    st.textContent = "② 没搜到（线上无后端 / 网络不通），改用模型自身知识概括…";
+  }
+
+  try {
+    const sys = '你是设定提炼器。只输出一个严格 JSON：' +
+      '{"title":"作品名","world":"世界规则+时代，80字内","hero":"主角或视角人物，60字内",' +
+      '"tone":"基调一个词","twist":"一个可用作开局悬念的转折，30字内",' +
+      '"canon":"150-400字的设定硬约束：世界规则、势力阵营、专有名词准确写法、人物关系、禁忌与底线"}';
+    const usr = `作品：《${title}》。\n` +
+      '请概括这个作品的世界观，用于生成互动文字冒险。' +
+      '如果你不确定某个细节，宁可略过，不要编造；专有名词请用通行译名。\n' +
+      ctxBlock;
+    const r = await ask([{ role: "system", content: sys }, { role: "user", content: usr }], { predict: 1800 });
+    if (r.title && !$("edTitle").value.trim()) $("edTitle").value = String(r.title);
+    if (r.world) $("edWorld").value = String(r.world);
+    if (r.hero) $("edHero").value = String(r.hero);
+    if (r.tone) $("edTone").value = String(r.tone);
+    if (r.twist) $("edTwist").value = String(r.twist);
+    if (r.canon) $("edCanon").value = String(r.canon);
+    if (!$("edSummary").value.trim() && r.world) $("edSummary").value = String(r.world).slice(0, 60);
+    st.style.color = "#8fb37a";
+    st.textContent = "✔ 已填入（" + (results ? "基于联网资料" : "基于模型知识") + "），可手动改";
+  } catch (e) {
+    st.style.color = "#c8553d";
+    st.textContent = "失败：" + ((e && e.message) || e);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+
+/* ===== 模型选择胶囊：本地/云端状态一眼可见 ===== */
+function syncModelPill() {
+  const cloud = S.settings.provider === "cloud";
+  const dot = $("mpDot"), badge = $("mpBadge"), pill = $("modelPill");
+  if (badge) badge.textContent = cloud ? "云端" : "本地";
+  if (dot) {
+    dot.style.background = cloud ? "#b08fca" : "#6fb1a0";
+    dot.style.boxShadow = "0 0 8px " + (cloud ? "#b08fca" : "#6fb1a0");
+  }
+  if (pill) pill.title = cloud ? ("当前：云端 " + (S.settings.cloud.model || "未配置")) : "当前：本地 Ollama";
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -3967,7 +4075,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     S.settings.ollamaBase = ($("ollamaBase") && $("ollamaBase").value.trim()) || DEFAULT_SETTINGS.ollamaBase;
     S.settings.web = $("webToggle").checked;
-    persistSettings(); syncWebButton(); loadModels();
+    persistSettings(); syncWebButton(); loadModels(); syncModelPill();
     $("settingsOverlay").classList.add("hidden");
     toast(provider === "cloud" ? "已切换到云端：" + S.settings.cloud.model : "已切换到本地 Ollama");
   };
@@ -4050,6 +4158,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnEdCancel").onclick = closeStoryEditor;
   $("btnEdSave").onclick = saveStoryFromEditor;
   $("btnEdAi").onclick = editorAiExtract;
+  $("btnEdSearch").onclick = editorAiSearchExtract;
+  syncModelPill();
   $("edCoverFile").onchange = (e) => { const f = e.target.files[0]; if (f) pickCoverFile(f); e.target.value = ""; };
   $("storyEditor").addEventListener("click", (e) => { if (e.target.id === "storyEditor") closeStoryEditor(); });
 
