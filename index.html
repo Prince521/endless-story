@@ -139,7 +139,22 @@
   .card-body{display:flex; flex-direction:column; gap:4px}
   #items,#flags{max-height:116px; overflow-y:auto}
   #memoryText{max-height:120px}
-  #facts{max-height:92px; overflow-y:auto}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  #facts{max-height:92px; overflow-y:auto}  #cloudOnboard{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:76; display:flex;
+    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
+  #cloudOnboard.hidden{display:none}
+  .ob-modal{max-width:620px; width:100%}
+  .ob-step{display:flex; gap:12px; padding:12px 0; border-bottom:1px dashed #232936}
+  .ob-num{width:24px; height:24px; border-radius:50%; background:#3a2f20; color:var(--accent);
+    display:flex; align-items:center; justify-content:center; font-size:12px; flex:0 0 auto; margin-top:2px}
+  .ob-body{flex:1}
+  .ob-title{font-size:14px; color:var(--text); font-weight:600}
+  .ob-desc{font-size:12px; color:var(--dim); margin-top:2px}
+  .ob-link{display:inline-block; margin-top:4px; font-size:12.5px; color:#e0b464; text-decoration:underline}
+  .ob-adv{margin-top:12px; font-size:12px; color:var(--dim)}
+  .ob-adv summary{cursor:pointer}
+  .ob-faq{margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
+    background:var(--panel2); font-size:12px; color:var(--dim); line-height:1.8}
+  .ob-faq b{color:#c9d3e2}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -235,7 +250,22 @@
   .card-body{display:flex; flex-direction:column; gap:4px}
   #items,#flags{max-height:116px; overflow-y:auto}
   #memoryText{max-height:120px}
-  #facts{max-height:92px; overflow-y:auto}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
+  #facts{max-height:92px; overflow-y:auto}  #cloudOnboard{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:76; display:flex;
+    align-items:center; justify-content:center; padding:20px; overflow-y:auto}
+  #cloudOnboard.hidden{display:none}
+  .ob-modal{max-width:620px; width:100%}
+  .ob-step{display:flex; gap:12px; padding:12px 0; border-bottom:1px dashed #232936}
+  .ob-num{width:24px; height:24px; border-radius:50%; background:#3a2f20; color:var(--accent);
+    display:flex; align-items:center; justify-content:center; font-size:12px; flex:0 0 auto; margin-top:2px}
+  .ob-body{flex:1}
+  .ob-title{font-size:14px; color:var(--text); font-weight:600}
+  .ob-desc{font-size:12px; color:var(--dim); margin-top:2px}
+  .ob-link{display:inline-block; margin-top:4px; font-size:12.5px; color:#e0b464; text-decoration:underline}
+  .ob-adv{margin-top:12px; font-size:12px; color:var(--dim)}
+  .ob-adv summary{cursor:pointer}
+  .ob-faq{margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
+    background:var(--panel2); font-size:12px; color:var(--dim); line-height:1.8}
+  .ob-faq b{color:#c9d3e2}  #slotsOverlay{position:fixed; inset:0; background:rgba(8,9,12,.94); z-index:72; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #slotsOverlay.hidden{display:none}
   .slot{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line);
@@ -752,6 +782,67 @@
   </div>
 </div>
 
+<div id="cloudOnboard" class="hidden">
+  <div class="modal ob-modal">
+    <button id="obClose" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
+    <h2>☁️ 用云端 AI 玩（3 分钟）</h2>
+    <p class="sub">云端 = 按用量付费，几毛钱能玩很久。不想注册？也可以切回「🖥 本地」用自己电脑跑。</p>
+
+    <div class="ob-step">
+      <div class="ob-num">1</div>
+      <div class="ob-body">
+        <div class="ob-title">注册 DeepSeek 开放平台</div>
+        <div class="ob-desc">手机号注册即可，送你免费额度。</div>
+        <a class="ob-link" href="https://platform.deepseek.com/sign_in" target="_blank" rel="noopener">→ 打开 platform.deepseek.com</a>
+      </div>
+    </div>
+
+    <div class="ob-step">
+      <div class="ob-num">2</div>
+      <div class="ob-body">
+        <div class="ob-title">创建一个 API Key</div>
+        <div class="ob-desc">左侧「API keys」→ 创建 → 复制（只显示一次，以 sk- 开头）。</div>
+        <a class="ob-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">→ 直接去创建 Key</a>
+      </div>
+    </div>
+
+    <div class="ob-step">
+      <div class="ob-num">3</div>
+      <div class="ob-body">
+        <div class="ob-title">把 Key 粘贴到下面</div>
+        <div class="row" style="margin-top:6px">
+          <input type="text" id="obKey" placeholder="sk-xxxxxxxxxxxxxxxx" style="flex:1;min-width:220px">
+          <button id="obTest">测试连接</button>
+        </div>
+        <div class="muted" id="obStatus" style="display:block;margin-top:6px;min-height:16px"></div>
+      </div>
+    </div>
+
+    <details class="ob-adv">
+      <summary>高级：改接口地址 / 模型名（用别家的也在这里改）</summary>
+      <div class="field" style="margin-top:10px">
+        <label>Base URL</label>
+        <input type="text" id="obBase" style="width:100%" placeholder="https://api.deepseek.com/v1">
+      </div>
+      <div class="field">
+        <label>模型名</label>
+        <input type="text" id="obModel" style="width:100%" placeholder="deepseek-flash">
+      </div>
+      <div class="muted">任何 OpenAI 兼容接口都行：把 Base URL 换成别家、模型名换成对应名字即可。</div>
+    </details>
+
+    <div class="ob-faq">
+      <div><b>多少钱？</b>按 token 计费。一局游戏通常几分到几毛钱，DeepSeek 属于便宜的。</div>
+      <div><b>安全吗？</b>Key 只存在你自己浏览器的 localStorage，不会上传到任何服务器（除了你填的那个 AI 服务商）。</div>
+      <div><b>能换吗？</b>随时点顶部「⚙ 模型设置」改 Key、换模型。</div>
+    </div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="obSave" class="primary" style="flex:1">保存并开始</button>
+      <button id="obCancel">稍后再说</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -4186,10 +4277,7 @@ async function setProvider(p) {
       S.settings.provider = "cloud";
       persistSettings();
       syncProviderSeg(); syncModelPill();
-      openSettings();
-      const ct = document.querySelector('#settingsOverlay .tab[data-provider="cloud"]');
-      if (ct) ct.click();
-      toast("先填云端 API 的 Base URL / Key / 模型名", 6000);
+      openCloudOnboard();
       return;
     }
   }
@@ -4263,6 +4351,61 @@ function collapseAllCards(v) {
     st[key] = v;
     collapseSave(st);
   });
+}
+
+/* ===== 云端新手引导 ===== */
+function openCloudOnboard() {
+  const c = S.settings.cloud || {};
+  $("obBase").value = c.base || "https://api.deepseek.com/v1";
+  $("obKey").value = c.key || "";
+  $("obModel").value = c.model || "deepseek-flash";
+  const st = $("obStatus");
+  if (st) { st.textContent = ""; st.style.color = ""; }
+  $("cloudOnboard").classList.remove("hidden");
+}
+
+async function testOnboardKey() {
+  const st = $("obStatus");
+  const base = ($("obBase").value || "").trim().replace(/\/+$/, "");
+  const key = ($("obKey").value || "").trim();
+  const model = ($("obModel").value || "").trim();
+  if (!base || !key) { st.style.color = "#c8553d"; st.textContent = "先把地址和 Key 填上"; return; }
+  if (!/^sk-/.test(key)) { st.style.color = "#d8a657"; st.textContent = "提示：DeepSeek 的 Key 一般以 sk- 开头，确认没复制漏"; }
+  else { st.style.color = ""; st.textContent = "测试中…"; }
+  try {
+    const res = await cloudFetch(base, "/chat/completions", JSON.stringify({
+      model: model || "deepseek-flash",
+      messages: [{ role: "user", content: "ping" }],
+      max_tokens: 4
+    }), { "Content-Type": "application/json", "Authorization": "Bearer " + key });
+    const txt = await res.text();
+    if (res.ok) {
+      st.style.color = "#8fb37a";
+      st.textContent = "✔ 连接成功，可以保存了";
+    } else {
+      let msg = txt.slice(0, 120);
+      try { const j = JSON.parse(txt); msg = (j.error && (j.error.message || j.error)) || msg; } catch (e) { }
+      st.style.color = "#c8553d";
+      st.textContent = "✘ " + msg;
+    }
+  } catch (e) {
+    st.style.color = "#c8553d";
+    st.textContent = "✘ 连不上：" + ((e && e.message) || e);
+  }
+}
+
+function saveCloudOnboard() {
+  const base = ($("obBase").value || "").trim();
+  const key = ($("obKey").value || "").trim();
+  const model = ($("obModel").value || "").trim();
+  if (!base || !key || !model) { toast("地址 / Key / 模型名 三项都要填"); return; }
+  S.settings.provider = "cloud";
+  S.settings.cloud = { base: base, key: key, model: model };
+  persistSettings();
+  syncProviderSeg(); syncModelPill(); syncWebButton();
+  loadModels();
+  $("cloudOnboard").classList.add("hidden");
+  toast("已切换到云端：" + model + "。现在可以点「新故事」开始了", 7000);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -4449,6 +4592,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnEdSave").onclick = saveStoryFromEditor;
   $("btnEdAi").onclick = editorAiExtract;
   $("btnEdSearch").onclick = editorAiSearchExtract;
+  $("obClose").onclick = () => $("cloudOnboard").classList.add("hidden");
+  $("obCancel").onclick = () => $("cloudOnboard").classList.add("hidden");
+  $("obTest").onclick = testOnboardKey;
+  $("obSave").onclick = saveCloudOnboard;
+  $("cloudOnboard").addEventListener("click", (e) => { if (e.target.id === "cloudOnboard") $("cloudOnboard").classList.add("hidden"); });
+
   $("btnTestProxy").onclick = async () => {
     const st = $("proxyStatus");
     const base = String($("searchProxy").value || "").trim().replace(/\/+$/, "");
