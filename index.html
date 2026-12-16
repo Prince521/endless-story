@@ -4597,8 +4597,39 @@ async function rawFetchLocal(url, body) {
 }
 
 /* 探测当前该用哪个本地引擎：auto 先 Ollama 再 llama.cpp */
+/* 页面是否在"非本机"打开（手机/别的电脑通过电脑服务器访问） */
+function isRemotePage() {
+  const h = location.hostname;
+  return !(h === "localhost" || h === "127.0.0.1" || h === "::1" || h === "[::1]" || location.protocol === "file:");
+}
+function withTimeout(ms) {
+  return (typeof AbortSignal !== "undefined" && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined;
+}
+/* 探测同源代理（电脑服务器）：/ollama 或 /llama */
+async function probeSameOrigin(prefix, path, ms) {
+  try {
+    const init = {};
+    const s = withTimeout(ms || 2000);
+    if (s) init.signal = s;
+    const r = await fetch(prefix + path, init);
+    return r.ok;
+  } catch (e) { return false; }
+}
 async function detectLocalEngine() {
   const mode = S.settings.localEngine || "auto";
+  const remote = isRemotePage();
+  if (remote) {
+    // 手机/别的电脑：先看电脑服务器代理了什么
+    if (mode !== "llamacpp" && await probeSameOrigin("/ollama", "/api/tags", 2500)) {
+      S._remoteProxy = "ollama";
+      return "ollama";
+    }
+    if (mode !== "ollama" && await probeSameOrigin("/llama", "/models", 2500)) {
+      S._remoteProxy = "llamacpp";
+      S._llamaActive = "/llama";
+      return "llamacpp";
+    }
+  }
   if (mode === "ollama") return "ollama";
   if (mode === "llamacpp") return "llamacpp";
   const c = S._engineCache;
@@ -4622,6 +4653,15 @@ async function detectLocalEngine() {
 }
 
 async function llamaModels() {
+  try {
+    const s = withTimeout(4000);
+    const r = await fetch("/llama/models", s ? { signal: s } : undefined);
+    if (r.ok) {
+      const j = await r.json();
+      const ids = (j.data || []).map(m => m.id).filter(Boolean);
+      if (ids.length) { S._llamaActive = "/llama"; return ids; }
+    }
+  } catch (e) { }
   for (const b of llamaCandidates()) {
     try {
       const r = await rawFetchLocal(b + "/models");
@@ -4644,7 +4684,7 @@ function llamaShortName(id) {
 async function llamaChat(messages, opts) {
   const model = $("model").value;
   if (!model) throw new Error("没有可用模型（llama.cpp）");
-  const base = S._llamaActive || llamaBase();
+  const base = (S._llamaActive && S._llamaActive !== "ollama") ? S._llamaActive : llamaBase();
   const predict = opts.predict || 1400;
   const temperature = opts.temperature != null ? opts.temperature : 0.95;
   const body = (jsonMode) => ({
