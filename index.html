@@ -98,7 +98,21 @@
   .prov-seg .seg-btn:hover{color:var(--accent)}
   @media (max-width:900px){
     .prov-seg .seg-btn{padding:4px 7px; font-size:11.5px}
-  }  .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
+  }  #welcomeOverlay{position:fixed; inset:0; background:#0b0d11; z-index:80; display:flex; align-items:center;
+    justify-content:center; padding:20px; overflow-y:auto}
+  #welcomeOverlay.hidden{display:none}
+  .wcard{max-width:780px; width:100%; text-align:center}
+  .wcard h1{font-size:26px; letter-spacing:2px; color:var(--accent); margin:0 0 8px}
+  .wcard .sub{color:var(--dim); font-size:13px; margin:0 0 18px}
+  .wgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; text-align:left}
+  .wopt{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px;
+    display:flex; flex-direction:column; gap:8px}
+  .wopt h3{font-size:15px; margin:0; color:var(--text)}
+  .wopt p{font-size:12.5px; color:var(--dim); line-height:1.7; margin:0; flex:1}
+  .wemoji{font-size:28px; line-height:1}
+  .wtag{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#e0b464; margin-left:6px; vertical-align:middle}
+  .wfoot{display:flex; flex-direction:column; gap:8px; align-items:center; font-size:12px}
+  @media (max-width:640px){ .wgrid{grid-template-columns:1fr} .wcard h1{font-size:21px} }  .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
     border:1px solid #7a6238; border-radius:11px;
     background:linear-gradient(180deg,#2e2618,#1d1913);
     box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.35)}
@@ -124,7 +138,21 @@
   .prov-seg .seg-btn:hover{color:var(--accent)}
   @media (max-width:900px){
     .prov-seg .seg-btn{padding:4px 7px; font-size:11.5px}
-  }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
+  }  #welcomeOverlay{position:fixed; inset:0; background:#0b0d11; z-index:80; display:flex; align-items:center;
+    justify-content:center; padding:20px; overflow-y:auto}
+  #welcomeOverlay.hidden{display:none}
+  .wcard{max-width:780px; width:100%; text-align:center}
+  .wcard h1{font-size:26px; letter-spacing:2px; color:var(--accent); margin:0 0 8px}
+  .wcard .sub{color:var(--dim); font-size:13px; margin:0 0 18px}
+  .wgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; text-align:left}
+  .wopt{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px;
+    display:flex; flex-direction:column; gap:8px}
+  .wopt h3{font-size:15px; margin:0; color:var(--text)}
+  .wopt p{font-size:12.5px; color:var(--dim); line-height:1.7; margin:0; flex:1}
+  .wemoji{font-size:28px; line-height:1}
+  .wtag{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#e0b464; margin-left:6px; vertical-align:middle}
+  .wfoot{display:flex; flex-direction:column; gap:8px; align-items:center; font-size:12px}
+  @media (max-width:640px){ .wgrid{grid-template-columns:1fr} .wcard h1{font-size:21px} }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
     .model-pill select{font-size:12px; max-width:96px}
     .mp-badge{display:none}
   }  .aside-tools{display:flex; gap:6px; margin-bottom:2px}
@@ -219,7 +247,21 @@
   .prov-seg .seg-btn:hover{color:var(--accent)}
   @media (max-width:900px){
     .prov-seg .seg-btn{padding:4px 7px; font-size:11.5px}
-  }  .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
+  }  #welcomeOverlay{position:fixed; inset:0; background:#0b0d11; z-index:80; display:flex; align-items:center;
+    justify-content:center; padding:20px; overflow-y:auto}
+  #welcomeOverlay.hidden{display:none}
+  .wcard{max-width:780px; width:100%; text-align:center}
+  .wcard h1{font-size:26px; letter-spacing:2px; color:var(--accent); margin:0 0 8px}
+  .wcard .sub{color:var(--dim); font-size:13px; margin:0 0 18px}
+  .wgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; text-align:left}
+  .wopt{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px;
+    display:flex; flex-direction:column; gap:8px}
+  .wopt h3{font-size:15px; margin:0; color:var(--text)}
+  .wopt p{font-size:12.5px; color:var(--dim); line-height:1.7; margin:0; flex:1}
+  .wemoji{font-size:28px; line-height:1}
+  .wtag{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#e0b464; margin-left:6px; vertical-align:middle}
+  .wfoot{display:flex; flex-direction:column; gap:8px; align-items:center; font-size:12px}
+  @media (max-width:640px){ .wgrid{grid-template-columns:1fr} .wcard h1{font-size:21px} }  .model-pill{display:flex; align-items:center; gap:7px; padding:3px 8px 3px 9px;
     border:1px solid #7a6238; border-radius:11px;
     background:linear-gradient(180deg,#2e2618,#1d1913);
     box-shadow:0 0 0 1px rgba(224,180,100,.10), 0 2px 10px rgba(0,0,0,.35)}
@@ -245,7 +287,21 @@
   .prov-seg .seg-btn:hover{color:var(--accent)}
   @media (max-width:900px){
     .prov-seg .seg-btn{padding:4px 7px; font-size:11.5px}
-  }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
+  }  #welcomeOverlay{position:fixed; inset:0; background:#0b0d11; z-index:80; display:flex; align-items:center;
+    justify-content:center; padding:20px; overflow-y:auto}
+  #welcomeOverlay.hidden{display:none}
+  .wcard{max-width:780px; width:100%; text-align:center}
+  .wcard h1{font-size:26px; letter-spacing:2px; color:var(--accent); margin:0 0 8px}
+  .wcard .sub{color:var(--dim); font-size:13px; margin:0 0 18px}
+  .wgrid{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; text-align:left}
+  .wopt{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px;
+    display:flex; flex-direction:column; gap:8px}
+  .wopt h3{font-size:15px; margin:0; color:var(--text)}
+  .wopt p{font-size:12.5px; color:var(--dim); line-height:1.7; margin:0; flex:1}
+  .wemoji{font-size:28px; line-height:1}
+  .wtag{font-size:10px; padding:1px 6px; border-radius:8px; border:1px solid #6b5636; color:#e0b464; margin-left:6px; vertical-align:middle}
+  .wfoot{display:flex; flex-direction:column; gap:8px; align-items:center; font-size:12px}
+  @media (max-width:640px){ .wgrid{grid-template-columns:1fr} .wcard h1{font-size:21px} }  .model-pill{padding:2px 6px; gap:5px; border-radius:9px}
     .model-pill select{font-size:12px; max-width:96px}
     .mp-badge{display:none}
   }  .aside-tools{display:flex; gap:6px; margin-bottom:2px}
@@ -482,6 +538,34 @@
     </div>
   </aside>
 </main>
+
+<div id="welcomeOverlay" class="hidden">
+  <div class="wcard">
+    <h1>欢迎来到无尽故事</h1>
+    <p class="sub">AI 互动小说。先给故事配一个「AI 大脑」，两种方式二选一：</p>
+
+    <div class="wgrid">
+      <div class="wopt">
+        <div class="wemoji">☁️</div>
+        <h3>云端 AI <span class="wtag">新手推荐</span></h3>
+        <p>注册 DeepSeek 拿一个 API Key，粘进来就能玩。按用量付费，一局几分到几毛钱。</p>
+        <button id="btnWelcomeCloud" class="primary">去配置云端 Key →</button>
+      </div>
+      <div class="wopt">
+        <div class="wemoji">🖥</div>
+        <h3>本地模型</h3>
+        <p>电脑上装过 Ollama 或 llama.cpp 就能直接用。免费、离线、隐私在自己手里。</p>
+        <button id="btnWelcomeLocal">检测本机模型</button>
+        <div class="muted" id="welcomeLocalStatus" style="margin-top:8px;line-height:1.6"></div>
+      </div>
+    </div>
+
+    <div class="wfoot">
+      <button id="btnWelcomeSkip">先逛逛，稍后再配</button>
+      <span class="muted">之后随时可以在右上角「⚙ 模型设置」里改 · Key 只保存在你的浏览器里</span>
+    </div>
+  </div>
+</div>
 
 <div id="overlay">
   <div class="modal">
@@ -4548,6 +4632,7 @@ function saveCloudOnboard() {
   loadModels();
   $("helpOverlay").classList.add("hidden");
   toast("已切换到云端：" + model + "。现在可以点「新故事」开始了", 7000);
+  if ($("welcomeOverlay") && !$("welcomeOverlay").classList.contains("hidden")) welcomeAfterSetup();
 }
 
 /* ===== 移动端：右侧栏抽屉 ===== */
@@ -4711,6 +4796,57 @@ async function llamaChat(messages, opts) {
   return { content, tokens: (data.usage && data.usage.completion_tokens) || 0 };
 }
 
+/* ===== 欢迎页 / 首次配置引导 ===== */
+function cloudReady() {
+  const c = S.settings.cloud || {};
+  return S.settings.provider === "cloud" && !!(c.base && c.key && c.model);
+}
+function localReady() {
+  const sel = $("model");
+  return S.settings.provider !== "cloud" && !!(sel && sel.value);
+}
+async function aiReady() {
+  if (S.settings.provider === "cloud") return cloudReady();
+  if (localReady()) return true;
+  try { await loadModels(); } catch (e) { }
+  return localReady();
+}
+function welcomeShow() {
+  $("overlay").classList.add("hidden");
+  $("welcomeOverlay").classList.remove("hidden");
+}
+function welcomeHide() { $("welcomeOverlay").classList.add("hidden"); }
+function welcomeAfterSetup() {
+  welcomeHide();
+  openOverlay();
+}
+async function welcomeCheckLocal() {
+  const st = $("welcomeLocalStatus");
+  st.style.color = ""; st.textContent = "检测中…";
+  let engine = "ollama";
+  let names = [];
+  try {
+    engine = await detectLocalEngine();
+    if (engine === "llamacpp") names = await llamaModels();
+    else { const d = await api("/api/tags"); names = (d.models || []).map(m => m.name); }
+  } catch (e) { }
+  if (names.length) {
+    st.style.color = "#8fb37a";
+    st.textContent = "✔ 检测到 " + (engine === "llamacpp" ? "llama.cpp" : "Ollama") + "：" +
+      names.slice(0, 3).join("、") + (names.length > 3 ? " 等 " + names.length + " 个" : "");
+    S.settings.provider = "ollama";
+    S.settings.localEngine = engine;
+    persistSettings();
+    syncProviderSeg(); syncModelPill(); syncWebButton();
+    await loadModels();
+    toast("已使用本地模型，开始故事吧");
+    setTimeout(welcomeAfterSetup, 700);
+  } else {
+    st.style.color = "#d8a657";
+    st.innerHTML = '没检测到本地模型。可以 <a href="https://ollama.com/download" target="_blank" rel="noopener" style="color:#e0b464;text-decoration:underline">先装 Ollama</a>，或改用云端；装好后点这里再检测。';
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -4788,6 +4924,9 @@ document.addEventListener("DOMContentLoaded", () => {
   $("asideScrim").onclick = closeAside;
   window.addEventListener("resize", syncAsideFab);
   syncAsideFab();
+  $("btnWelcomeCloud").onclick = () => openHelp("helpCloud");
+  $("btnWelcomeLocal").onclick = welcomeCheckLocal;
+  $("btnWelcomeSkip").onclick = () => { welcomeHide(); openOverlay(); };
   $("btnSettings").onclick = openSettings;
   $("btnCloseSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
   $("btnCancelSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
@@ -4819,6 +4958,7 @@ document.addEventListener("DOMContentLoaded", () => {
     persistSettings(); syncWebButton(); loadModels(); syncModelPill(); syncProviderSeg();
     $("settingsOverlay").classList.add("hidden");
     toast(provider === "cloud" ? "已切换到云端：" + S.settings.cloud.model : "已切换到本地模型（" + (S.settings.localEngine === "llamacpp" ? "llama.cpp" : S.settings.localEngine === "ollama" ? "Ollama" : "自动检测") + "）");
+    if ($("welcomeOverlay") && !$("welcomeOverlay").classList.contains("hidden")) aiReady().then(ok => { if (ok) welcomeAfterSetup(); });
   };
   $("btnSelfCheck").onclick = async () => {
     const st = $("selfCheckStatus");
@@ -5038,6 +5178,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (localStorage.getItem(SAVE_KEY)) load(); else openOverlay();
   } else if (localStorage.getItem(SAVE_KEY)) {
     setTimeout(() => { if (confirm("检测到存档，继续上次的故事？")) load(); else openOverlay(); }, 300);
+  } else if (_q.get("welcome") === "1") {
+    welcomeShow();
+  } else if (location.search === "") {
+    // 新玩家且没有配置 AI：先显示欢迎页引导（本地模型已就绪则直接进开始界面）
+    aiReady().then(ok => { if (!ok) welcomeShow(); });
   }
 });
 </script>
