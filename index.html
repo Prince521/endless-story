@@ -747,13 +747,14 @@
   <div class="modal">
     <button id="btnCloseSettings" title="关闭" style="position:absolute; top:12px; right:14px; padding:4px 10px; font-size:14px;">✕</button>
     <h2>模型设置</h2>
-    <p class="sub">本地模型走 Ollama；也可以接云端 API（OpenAI 兼容格式，如 DeepSeek / 月之暗面 / OpenAI）。</p>
+    <p class="sub">三个地方选一个作为「AI 大脑」：本地 Ollama / 云端 API / 自定义模型（可加多个）。</p>
 
     <div class="field">
-      <label>通道</label>
+      <label>模型来源</label>
       <div class="tabs" style="margin-bottom:0">
-        <div class="tab on" data-provider="ollama">🖥 本地 Ollama</div>
+        <div class="tab on" data-provider="ollama">🖥 本地</div>
         <div class="tab" data-provider="cloud">☁️ 云端 API</div>
+        <div class="tab" data-provider="custom">🧩 自定义模型</div>
       </div>
     </div>
 
@@ -763,7 +764,7 @@
         <select id="localEngine" style="width:100%">
           <option value="auto">自动检测（先 Ollama，再 llama.cpp）</option>
           <option value="ollama">Ollama</option>
-          <option value="llamacpp">llama.cpp（llama-server）</option>
+          <option value="llamacpp">llama.cpp / OpenAI 兼容（llama-server、Strata 等）</option>
         </select>
       </div>
       <div class="field">
@@ -777,9 +778,13 @@
           启动示例：<code>llama-server -m 模型.gguf --port 8081 --cors</code>（注意要带 <code>--cors</code>，网页才能访问）
         </div>
       </div>
+      <div class="row" style="margin-bottom:8px">
+        <button id="btnTestLocal">🔌 测试连接</button>
+        <span class="muted" id="localStatus"></span>
+      </div>
       <p class="muted" style="margin:0 0 8px; line-height:1.7">
         线上页面（https）想用本地模型，需要两步：<br>
-        1. 本机设置环境变量 <code>OLLAMA_ORIGINS=https://prince521.github.io</code>（或 <code>*</code>），重启 Ollama<br>
+        1. 本机设置环境变量 <code>OLLAMA_ORIGINS=https://prince521.github.io</code>（或 <code>*</code>），重启 Ollama（llama.cpp / Strata 需要在配置里放行该来源）<br>
         2. 浏览器允许该站点访问本地网络（Chrome 可能会拦一次，点允许即可）
       </p>
     </div>
@@ -790,7 +795,7 @@
         <input type="text" id="cloudBase" style="width:100%" placeholder="https://api.deepseek.com/v1">
       </div>
       <div class="field">
-        <label>API Key <span class="muted" style="font-weight:400">（云端必填；本地服务请在下面「自定义模型」里加，Key 留空）</span></label>
+        <label>API Key <span class="muted" style="font-weight:400">（云端必填）</span></label>
         <input type="text" id="cloudKey" style="width:100%" placeholder="sk-...">
       </div>
       <div class="field">
@@ -802,29 +807,33 @@
         </div>
       </div>
       <div class="row">
-        <button id="btnTestCloud">测试连接</button>
+        <button id="btnTestCloud">🔌 测试连接</button>
         <span class="muted" id="cloudStatus"></span>
-      </div>      <div class="field" style="margin-top:14px; border-top:1px dashed #232936; padding-top:12px">
-        <label>🧩 自定义模型配置（可加多个，顶部下拉一键切换）</label>
-        <div id="presetList"></div>
-        <div class="row" style="margin-top:6px">
-          <button id="btnAddPreset">＋ 添加自定义模型</button>
-          <span class="muted" id="presetStatus"></span>
-        </div>
-        <div class="muted" style="font-size:11.5px;line-height:1.7">💡 本地模型（Ollama / llama.cpp / Strata-Qwen）的 API Key 留空即可 —— 没有 Key 也会正常调用；云端 Key 才会被校验。</div>
-        <div id="presetEditor" class="hidden" style="margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel2)">
-          <div class="field"><label>名称（显示用）</label><input id="prName" style="width:100%" placeholder="例：Kimi / OpenAI / 我的中转站"></div>
-          <div class="field"><label>Base URL（OpenAI 兼容根地址）</label><input id="prBase" style="width:100%" placeholder="https://api.moonshot.cn/v1"></div>
-          <div class="field"><label>API Key</label><input id="prKey" style="width:100%" placeholder="云端填 sk-...；本地服务留空即可"><div class="muted" style="font-size:11.5px;line-height:1.7;margin-top:4px">💡 云端（DeepSeek / Kimi / OpenAI）必须填平台给的、<b>sk- 开头</b>的 Key；<br>本地服务（Ollama / llama.cpp / 本机 Strata-Qwen 等）一般<b>不检查 Key，留空即可</b>（有些教程让你填 <code>local</code> 只是占位，这里不需要）。如果某个本地服务确实要求，就填它给你的那个。</div></div>
-          <div class="field"><label>模型名（多个用逗号分隔）</label><input id="prModels" style="width:100%" placeholder="moonshot-v1-8k, moonshot-v1-32k"></div>
-          <div class="row">
-            <button id="btnPrSave" class="primary">保存</button>
-            <button id="btnPrCancel">取消</button>
-            <span class="muted" id="prStatus"></span>
-          </div>
+      </div>
+    </div>
+
+    <div id="panePresets" style="display:none">
+      <p class="muted" style="margin:0 0 10px; font-size:12px; line-height:1.7">
+        给任何 OpenAI 兼容服务保存一份配置（DeepSeek / Kimi / OpenAI / 中转站 / 本地 Strata-Qwen …），可保存多个，顶部模型下拉一键切换。
+      </p>
+      <div id="presetList"></div>
+      <div class="row" style="margin-top:6px">
+        <button id="btnAddPreset">＋ 添加自定义模型</button>
+        <span class="muted" id="presetStatus"></span>
+      </div>
+      <div class="muted" style="font-size:11.5px;line-height:1.7;margin-top:4px">💡 本地模型（Ollama / llama.cpp / Strata-Qwen）的 API Key <b>留空即可</b> —— 没有 Key 也会正常调用；云端 Key 才会被校验。</div>
+      <div id="presetEditor" class="hidden" style="margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel2)">
+        <div class="field"><label>名称（显示用）</label><input id="prName" style="width:100%" placeholder="例：Kimi / OpenAI / 我的中转站"></div>
+        <div class="field"><label>Base URL（OpenAI 兼容根地址）</label><input id="prBase" style="width:100%" placeholder="https://api.moonshot.cn/v1"></div>
+        <div class="field"><label>API Key</label><input id="prKey" style="width:100%" placeholder="云端填 sk-...；本地服务留空即可"><div class="muted" style="font-size:11.5px;line-height:1.7;margin-top:4px">💡 云端（DeepSeek / Kimi / OpenAI）必须填平台给的、<b>sk- 开头</b>的 Key；<br>本地服务（Ollama / llama.cpp / 本机 Strata-Qwen 等）一般<b>不检查 Key，留空即可</b>（有些教程让你填 <code>local</code> 只是占位，这里不需要）。如果某个本地服务确实要求，就填它给你的那个。</div></div>
+        <div class="field"><label>模型名（多个用逗号分隔）</label><input id="prModels" style="width:100%" placeholder="moonshot-v1-8k, moonshot-v1-32k"></div>
+        <div class="row">
+          <button id="btnPrTest">🔌 测试连接</button>
+          <button id="btnPrSave" class="primary">保存</button>
+          <button id="btnPrCancel">取消</button>
+          <span class="muted" id="prStatus"></span>
         </div>
       </div>
-
     </div>
 
     <div class="field" style="margin-top:14px">
@@ -845,7 +854,7 @@
     </div>
 
     <div class="row" style="margin-top:12px">
-      <button id="btnSelfCheck">🩺 自检（Ollama / 模型）</button>
+      <button id="btnSelfCheck">🩺 自检（本地模型）</button>
       <span class="muted" id="selfCheckStatus"></span>
     </div>
 
@@ -2951,12 +2960,12 @@ function syncWebButton() {
 }
 function syncProviderUI() {
   const isCloud = S.settings.provider === "cloud";
+  const tabName = isCloud ? (activeCloudPreset() ? "custom" : "cloud") : "ollama";
   document.querySelectorAll("#settingsOverlay .tab").forEach(t =>
-    t.classList.toggle("on", t.dataset.provider === S.settings.provider));
-  const pane = $("paneCloud");
-  if (pane) pane.style.display = isCloud ? "" : "none";
-  const paneL = $("paneLocal");
-  if (paneL) paneL.style.display = isCloud ? "none" : "";
+    t.classList.toggle("on", t.dataset.provider === tabName));
+  if ($("paneCloud")) $("paneCloud").style.display = tabName === "cloud" ? "" : "none";
+  if ($("paneLocal")) $("paneLocal").style.display = tabName === "ollama" ? "" : "none";
+  if ($("panePresets")) $("panePresets").style.display = tabName === "custom" ? "" : "none";
   const sel = $("model");
   if (sel) sel.title = isCloud ? "当前用云端：" + S.settings.cloud.model : "当前用本地 Ollama";
 }
@@ -5075,6 +5084,113 @@ function deletePreset(id) {
   toast("已删除：" + presetLabel(p));
 }
 
+/* ===== 本地模型 / 自定义模型：测试连接 ===== */
+function llamaBaseCands() {
+  const lBase = (($("llamaBase") && $("llamaBase").value.trim()) || "http://127.0.0.1:8080/v1").replace(/\/+$/, "");
+  const cands = [lBase];
+  try {
+    const u = new URL(lBase);
+    if (u.port === "8080") cands.push(lBase.replace(":8080", ":8081"));
+    if (u.port === "8081") cands.push(lBase.replace(":8081", ":8080"));
+  } catch (e) { }
+  return cands;
+}
+async function testLocalConnection() {
+  const st = $("localStatus");
+  st.style.color = ""; st.textContent = "测试中…";
+  const mode = $("localEngine") ? $("localEngine").value : "auto";
+  const oBase = (($("ollamaBase") && $("ollamaBase").value.trim()) || "http://127.0.0.1:11434").replace(/\/+$/, "");
+  const lBase = (($("llamaBase") && $("llamaBase").value.trim()) || "http://127.0.0.1:8080/v1").replace(/\/+$/, "");
+  const t = (ms) => { const x = withTimeout(ms); return x ? { signal: x } : undefined; };
+  const localProxy = isRemotePage() ? [] : ["same"];   // 本地页面先走 server.ps1 的同源代理
+  const tryOllama = async () => {
+    const cands = localProxy.map(() => "/ollama").concat([oBase]);
+    let lastErr = null;
+    for (const b of cands) {
+      try {
+        const r = await fetch(b + "/api/tags", t(5000));
+        if (!r.ok) { lastErr = new Error("HTTP " + r.status); continue; }
+        const j = await r.json();
+        const ms = (j.models || []).map(m => m.name).filter(Boolean);
+        if (!ms.length) { lastErr = new Error("在线，但没有模型（先 ollama pull 一个）"); continue; }
+        return ms;
+      } catch (e) { lastErr = e; }
+    }
+    throw (lastErr || new Error("连不上"));
+  };
+  const tryLlama = async () => {
+    const cands = localProxy.map(() => "/llama/models").concat(llamaBaseCands());
+    let lastErr = null;
+    for (const b of cands) {
+      try {
+        const url = b === "/llama/models" ? b : (b + "/models");
+        const r = await fetch(url, t(5000));
+        if (!r.ok) { lastErr = new Error("HTTP " + r.status); continue; }
+        const j = await r.json();
+        const ms = (j.data || []).map(m => m.id).filter(Boolean);
+        if (!ms.length) { lastErr = new Error("在线，但没有模型"); continue; }
+        S._llamaActive = b;
+        return ms;
+      } catch (e) { lastErr = e; }
+    }
+    throw (lastErr || new Error("连不上"));
+  };
+  const short = (arr) => arr.slice(0, 3).join("、") + (arr.length > 3 ? " 等 " + arr.length + " 个" : "");
+  try {
+    if (mode === "ollama") {
+      const ms = await tryOllama();
+      st.style.color = "#8fb37a"; st.textContent = "✅ Ollama 连接成功（" + ms.length + " 个模型：" + short(ms) + "）";
+      return;
+    }
+    if (mode === "llamacpp") {
+      const ms = await tryLlama();
+      st.style.color = "#8fb37a"; st.textContent = "✅ llama.cpp / OpenAI 兼容服务连接成功（" + short(ms) + "）";
+      return;
+    }
+    try {
+      const ms = await tryOllama();
+      st.style.color = "#8fb37a"; st.textContent = "✅ Ollama 连接成功（" + ms.length + " 个模型：" + short(ms) + "）";
+      return;
+    } catch (e1) {
+      try {
+        const ms = await tryLlama();
+        st.style.color = "#8fb37a"; st.textContent = "✅ llama.cpp / OpenAI 兼容服务连接成功（" + short(ms) + "）";
+        return;
+      } catch (e2) {
+        throw new Error("Ollama: " + ((e1 && e1.message) || e1) + " ｜ llama.cpp: " + ((e2 && e2.message) || e2));
+      }
+    }
+  } catch (e) {
+    st.style.color = "#c8553d";
+    st.textContent = "❌ 连不上本地模型：" + ((e && e.message) || e) + "（Ollama 需在运行；线上页面需 OLLAMA_ORIGINS；llama.cpp 需 --cors）";
+  }
+}
+
+async function testPresetForm() {
+  const st = $("prStatus");
+  const base = ($("prBase").value || "").trim().replace(/\/+$/, "");
+  const key = ($("prKey").value || "").trim();
+  const models = presetModels({ models: $("prModels").value });
+  if (!base || !models.length) { st.style.color = "#c8553d"; st.textContent = "先填 Base URL 和至少一个模型名"; return; }
+  st.style.color = ""; st.textContent = "测试中…";
+  try {
+    const hd = { "Content-Type": "application/json" };
+    if (key) hd["Authorization"] = "Bearer " + key;
+    const res = await cloudFetch(base, "/chat/completions", JSON.stringify({ model: models[0], messages: [{ role: "user", content: "ping" }], max_tokens: 4 }), hd);
+    const txt = await res.text();
+    if (res.ok) {
+      st.style.color = "#8fb37a";
+      st.textContent = "✅ 连接成功（" + models[0] + (key ? "" : "，未用 Key") + "）";
+    } else {
+      let msg = txt.slice(0, 120);
+      try { msg = JSON.parse(txt)?.error?.message || msg; } catch (e) { }
+      st.style.color = "#c8553d"; st.textContent = "❌ " + msg;
+    }
+  } catch (e) {
+    st.style.color = "#c8553d"; st.textContent = "❌ " + ((e && e.message) || e);
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   S.customPacks = loadCustomPacks();
   registerCustomPacks();
@@ -5159,6 +5275,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btnAddPreset").onclick = () => openPresetEditor("");
   $("btnPrSave").onclick = savePreset;
   $("btnPrCancel").onclick = closePresetEditor;
+  $("btnPrTest").onclick = testPresetForm;
+  $("btnTestLocal").onclick = testLocalConnection;
   $("btnCloseSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
   $("btnCancelSettings").onclick = () => $("settingsOverlay").classList.add("hidden");
   $("settingsOverlay").addEventListener("click", (e) => {
@@ -5170,10 +5288,15 @@ document.addEventListener("DOMContentLoaded", () => {
       tab.classList.add("on");
       $("paneCloud").style.display = tab.dataset.provider === "cloud" ? "" : "none";
       $("paneLocal").style.display = tab.dataset.provider === "ollama" ? "" : "none";
+      if ($("panePresets")) $("panePresets").style.display = tab.dataset.provider === "custom" ? "" : "none";
     };
   });
   $("btnSaveSettings").onclick = () => {
-    const provider = document.querySelector("#settingsOverlay .tab.on")?.dataset.provider || "ollama";
+    let provider = document.querySelector("#settingsOverlay .tab.on")?.dataset.provider || "ollama";
+    if (provider === "custom") {
+      if (!activeCloudPreset()) { toast("先在「自定义模型」里点某个预设的「使用」，再保存", 6000); return; }
+      provider = "cloud";
+    }
     S.settings.provider = provider;
     S.settings.cloud = {
       base: $("cloudBase").value.trim() || DEFAULT_SETTINGS.cloud.base,
