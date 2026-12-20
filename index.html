@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>无尽故事 · AI 连载模拟器</title>
+<title>无尽故事 · 故事模拟器</title>
 <style>
   :root{
     --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2e3440;
@@ -20,6 +20,8 @@
   header{display:flex; align-items:center; gap:10px; padding:9px 14px; border-bottom:1px solid var(--line);
     background:rgba(15,17,21,.92); backdrop-filter:blur(6px); flex-wrap:wrap}
   header h1{font-size:15px; margin:0; letter-spacing:3px; color:var(--accent); font-weight:600}
+  header h1 .h1-sub{font-size:11px; letter-spacing:1px; color:var(--dim); font-weight:400; margin-left:8px; vertical-align:middle}
+  @media (max-width:640px){ header h1 .h1-sub{font-size:10px; margin-left:5px} }
   header .spacer{flex:1}
   select,input,button{font-family:inherit; font-size:13px}
   select,input[type=text],input[type=number],textarea{
@@ -477,7 +479,7 @@
 <body>
 
 <header>
-  <h1>无尽故事</h1>
+  <h1>无尽故事<span class="h1-sub">故事模拟器</span></h1>
   <span class="muted" id="hdrInfo">未开始</span>
   <span class="spacer"></span>
   <div class="prov-seg" id="provSeg" title="选择用本地模型还是云端 API">
@@ -586,7 +588,7 @@
 <div id="welcomeOverlay" class="hidden">
   <div class="wcard">
     <h1>欢迎来到无尽故事</h1>
-    <p class="sub">AI 互动小说。先给故事配一个「AI 大脑」，两种方式二选一：</p>
+    <p class="sub">AI 故事模拟器 · 先给故事配一个「AI 大脑」，两种方式二选一：</p>
 
     <div class="wgrid">
       <div class="wopt">
@@ -5104,7 +5106,9 @@ async function testLocalConnection() {
   }
 
   const tryOllama = async () => {
-    const cands = (remote ? [] : ["/ollama"]).concat([oBase]);
+    // 始终先试同源代理：电脑版 server.ps1 的 /ollama、/llama 才是
+    // 手机/局域网设备实际使用的通道，测试按钮要和真正对话走同一条路。
+    const cands = ["/ollama"].concat([oBase]);
     let lastErr = null;
     for (const b of cands) {
       try {
@@ -5121,7 +5125,7 @@ async function testLocalConnection() {
   };
 
   const tryLlama = async () => {
-    const urls = (remote ? [] : ["/llama/models"]).concat(lCands.map(x => x + "/models"));
+    const urls = ["/llama/models"].concat(lCands.map(x => x + "/models"));
     let lastErr = null;
     for (const url of urls) {
       try {
