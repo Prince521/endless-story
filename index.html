@@ -201,7 +201,9 @@
   .ob-code{background:#0f1218; border:1px solid #232936; border-radius:8px; padding:8px 10px;
     font-size:12px; color:#c9d3e2; white-space:pre-wrap; margin:6px 0; font-family:Consolas,monospace}
   .ob-ul{margin:6px 0 0 18px; font-size:12px; color:var(--dim); line-height:1.8}
-  .ob-ul code, .ob-faq code{background:#0f1218; padding:1px 4px; border-radius:4px; color:#e0b464}  #helpOverlay{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:95; display:flex;
+  .ob-ul code, .ob-faq code{background:#0f1218; padding:1px 4px; border-radius:4px; color:#e0b464}  .ob-priv{margin-top:8px; background:#121720; border:1px solid #2a3442; border-left:3px solid #6fb1a0;
+    border-radius:8px; padding:8px 10px; font-size:11.5px; line-height:1.8; color:var(--dim)}
+  .ob-priv b{color:#dfe6f2}  #helpOverlay{position:fixed; inset:0; background:rgba(8,9,12,.95); z-index:95; display:flex;
     align-items:center; justify-content:center; padding:20px; overflow-y:auto}
   #helpOverlay.hidden{display:none}
   .ob-modal{max-width:620px; width:100%}
@@ -819,7 +821,7 @@
       <div id="presetEditor" class="hidden" style="margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel2)">
         <div class="field"><label>名称（显示用）</label><input id="prName" style="width:100%" placeholder="例：Kimi / OpenAI / 我的中转站"></div>
         <div class="field"><label>Base URL（OpenAI 兼容根地址）</label><input id="prBase" style="width:100%" placeholder="https://api.moonshot.cn/v1"></div>
-        <div class="field"><label>API Key</label><input id="prKey" style="width:100%" placeholder="云端填 sk-...；本地服务留空即可"><div class="muted" style="font-size:11.5px;line-height:1.7;margin-top:4px">💡 云端（DeepSeek / Kimi / OpenAI）必须填平台给的、<b>sk- 开头</b>的 Key；<br>本地服务（Ollama / llama.cpp / 本机 Strata-Qwen 等）一般<b>不检查 Key，留空即可</b>（有些教程让你填 <code>local</code> 只是占位，这里不需要）。如果某个本地服务确实要求，就填它给你的那个。</div></div>
+        <div class="field"><label>API Key</label><input id="prKey" style="width:100%" placeholder="云端填 sk-...；本地服务留空即可"><div class="muted" style="font-size:11.5px;line-height:1.7;margin-top:4px">💡 云端（DeepSeek / Kimi / OpenAI）必须填平台给的、<b>sk- 开头</b>的 Key；<br>本地服务（Ollama / llama.cpp / 本机 Strata-Qwen 等）一般<b>不检查 Key，留空即可</b>（有些教程让你填 <code>local</code> 只是占位，这里不需要）。如果某个本地服务确实要求，就填它给你的那个。<br>🔒 Key 只保存在这台设备的浏览器里，不会上传到本站。</div></div>
         <div class="field"><label>模型名（多个用逗号分隔）</label><input id="prModels" style="width:100%" placeholder="moonshot-v1-8k, moonshot-v1-32k"></div>
         <div class="row">
           <button id="btnPrTest">🔌 测试连接</button>
@@ -988,6 +990,12 @@
             <div class="ob-title">创建一个 API Key</div>
             <div class="ob-desc">左侧「API keys」→ 创建 → 复制（只显示一次，以 sk- 开头）。</div>
             <a class="ob-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">→ 直接去创建 Key</a>
+            <div class="ob-priv">
+              <b>🔒 关于你的 Key（隐私说明，请放心）</b><br>
+              • Key <b>只保存在你自己的浏览器</b>（localStorage），<b>不会上传到本站</b> —— 本站是纯静态页面，没有账号系统、也没有服务器保存 Key。<br>
+              • 使用时由你的浏览器<b>直接</b>发给你选择的 AI 服务商（DeepSeek 等），本站看不到你的 Key 和对话内容。<br>
+              • 建议：创建 Key 时起个名字并设置<b>额度上限</b>；不想用了随时去 DeepSeek 后台删除或重置。
+            </div>
           </div>
         </div>
         <div class="ob-step">
